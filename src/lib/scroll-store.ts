@@ -8,14 +8,14 @@
  * is 0 at the hero and 6 at the contact section.
  */
 
-export type PoseId = 'hero' | 'services' | 'work' | 'demo' | 'process' | 'faq' | 'contact';
+export type PoseId = 'hero' | 'work' | 'services' | 'process' | 'founders' | 'faq' | 'contact';
 
 export const POSE_ORDER: readonly PoseId[] = [
   'hero',
-  'services',
   'work',
-  'demo',
+  'services',
   'process',
+  'founders',
   'faq',
   'contact',
 ];

@@ -5,7 +5,7 @@ import { Section } from '@/components/ui/Section';
 import { FAQ } from './content';
 
 /**
- * FAQ (DESIGN.md 7 and 8, SPEC.md): six native <details> sharing one name, so the browser keeps
+ * FAQ (DESIGN.md 7 and 8): four native <details> sharing one name, so the browser keeps
  * one open at a time and handles Enter and Space. One lite glass panel; from 1024px the h2 stays
  * sticky in a left column. The question is plain text in the summary, not a heading: screen
  * readers expose a summary as a button and drop a heading inside it.

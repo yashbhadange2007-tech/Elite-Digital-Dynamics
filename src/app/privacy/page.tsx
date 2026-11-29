@@ -11,11 +11,11 @@ const [phone] = site.phones;
 const SECTIONS = [
   {
     title: 'What the enquiry form collects.',
-    body: 'Your name and phone number, and, if you choose to give them, your email, business name, the service you are interested in and your message.',
+    body: 'What you need, your type of business, your name and phone number, and, if you choose to give them, a budget range and your email.',
   },
   {
     title: 'How it reaches us.',
-    body: 'In one of two ways. (1) The form opens WhatsApp or your own email app with your details filled in; nothing leaves your device until you press send there. (2) Where the form sends directly, it uses Web3Forms, a form delivery service, which forwards your message to our email inbox.',
+    body: 'In one of two ways. (1) The form opens WhatsApp or your own email app with your answers filled in; nothing leaves your device until you press send there. (2) Where the form sends directly, it uses Web3Forms, a form delivery service, which forwards your answers to our email inbox.',
   },
   {
     title: 'What we use it for.',
@@ -27,7 +27,7 @@ const SECTIONS = [
   },
   {
     title: 'Cookies and tracking.',
-    body: 'This website sets no cookies and runs no analytics or advertising trackers. It stores one setting in your browser, whether you paused the background motion, and that setting never leaves your device.',
+    body: 'This website sets no cookies and runs no advertising trackers. It uses Vercel Web Analytics, which counts page views and two actions (sending the enquiry form and tapping a WhatsApp button) without cookies and without identifying you. It also stores two settings in your browser: whether you paused the background motion, and that the opening animation has already played in this visit. Neither leaves your device.',
   },
   {
     title: 'Hosting.',

@@ -9,7 +9,7 @@
 const PHONE_1 = '+91 92260 46693';
 const PHONE_2 = '+91 92845 07574';
 const EMAIL = 'elitedigitaldynamics.26@gmail.com';
-const WHATSAPP_NUMBER = '919226046693';
+const WHATSAPP_NUMBER = '919284507574';
 
 /** `+91 92260 46693` -> `+919226046693` */
 function e164(display: string): string {
@@ -49,7 +49,7 @@ export const site = {
   whatsapp: {
     /** Digits only, country code first, as wa.me expects. */
     number: WHATSAPP_NUMBER,
-    display: PHONE_1,
+    display: PHONE_2,
   },
   address: {
     lines: ['102-B Devratna Apartment', 'Shirole Gali', 'Shivaji Nagar', 'Pune'],
@@ -67,10 +67,12 @@ export const site = {
 export type Site = typeof site;
 export type Phone = Site['phones'][number];
 
-/** WhatsApp chat link to the business number, optionally with a pre-filled message. */
-export function waLink(text?: string): string {
-  const base = `https://wa.me/${WHATSAPP_NUMBER}`;
-  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+/** What a visitor's WhatsApp opens with when a button does not supply its own message. */
+export const WHATSAPP_GREETING = `Hello ${site.name}, I would like to talk about a project.`;
+
+/** WhatsApp chat link to the business number with a pre-filled message. */
+export function waLink(text: string = WHATSAPP_GREETING): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
 export type LaunchInput = {

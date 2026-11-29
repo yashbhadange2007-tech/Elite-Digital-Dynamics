@@ -10,18 +10,18 @@ import { site } from '@/lib/site';
 export const metadata: Metadata = {
   metadataBase: new URL(site.siteUrl),
   title: {
-    default: 'Elite Digital Dynamics | Websites, Apps & Automation in Pune',
+    default: 'Elite Digital Dynamics | Websites and WhatsApp automation in Pune',
     template: '%s | Elite Digital Dynamics',
   },
   description:
-    'Pune digital agency building websites, custom apps, Google review collection, AI video and WhatsApp automation for businesses.',
+    'Websites, custom apps, Google review systems and WhatsApp automation for clinics, gyms, salons and hotels in Pune. Websites from ₹19,999.',
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
     siteName: site.name,
     title: 'Elite Digital Dynamics',
-    description: 'Websites, apps and automation for businesses. Your Vision, Our Innovation.',
+    description: 'Websites and WhatsApp systems built to bring you enquiries. For clinics, gyms, salons and hotels in Pune.',
   },
   twitter: { card: 'summary_large_image' },
 };

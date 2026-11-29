@@ -1,3 +1,4 @@
+import { FOUNDERS } from '@/lib/founders';
 import { SERVICES } from '@/lib/services';
 import { site } from '@/lib/site';
 
@@ -23,6 +24,7 @@ export const jsonLd = {
     addressCountry: site.address.country,
   },
   areaServed: { '@type': 'City', name: site.address.locality },
+  founder: FOUNDERS.map((f) => ({ '@type': 'Person', name: f.name })),
   makesOffer: SERVICES.map((s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.name } })),
 };
 

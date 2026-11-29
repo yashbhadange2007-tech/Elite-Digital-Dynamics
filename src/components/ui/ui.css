@@ -242,6 +242,73 @@
     }
   }
 
+  /* ---- Enquiry form: one tappable row per answer, 52px high, the radio itself stays native ---- */
+  .ui-choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: 3.25rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--field-border);
+    border-radius: var(--radius-card);
+    background-color: var(--field-fill);
+    color: var(--color-text);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      border-color var(--dur-1) var(--ease-out),
+      background-color var(--dur-1) var(--ease-out);
+  }
+
+  .ui-choice > input {
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin: 0;
+    accent-color: var(--color-pink);
+  }
+
+  .ui-choice:has(:checked) {
+    border-color: var(--color-pink);
+    background-color: rgb(255 46 147 / 0.08);
+  }
+
+  .ui-choice:has(:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  @media (hover: hover) {
+    .ui-choice:hover {
+      border-color: rgb(56 182 255 / 0.45);
+    }
+  }
+
+  /* ---- Progress: a thin blue bar; the "Step 2 of 4" text above it carries the meaning ---- */
+  .ui-progress {
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    block-size: 0.25rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-hairline);
+    color: var(--color-blue);
+  }
+
+  .ui-progress::-webkit-progress-bar {
+    background-color: var(--color-hairline);
+  }
+
+  .ui-progress::-webkit-progress-value {
+    background-color: var(--color-blue);
+  }
+
+  .ui-progress::-moz-progress-bar {
+    background-color: var(--color-blue);
+  }
+
   /* ---- Text link: pink (it is tappable) and underlined, so it never relies on colour alone ---- */
   .ui-link {
     color: var(--color-pink);
