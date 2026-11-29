@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectNoHorizontalOverflow, test } from './fixtures';
 
 /**
- * Static sections (agent C): navigation, hero, services, how we work, FAQ and footer.
+ * Static sections: navigation, hero, services, process, founders, FAQ, footer and the sticky bar.
  * Runs against /preview/sections, plus / and /privacy for the navigation targets.
  */
 
@@ -56,10 +56,10 @@ async function scrollThrough(page: Page) {
 
 test('hero fits the first screen at 360, 375, 768 and 1440', async ({ page }) => {
   for (const [width, height, maxLines] of [
-    [360, 640, 4],
+    [360, 640, 5],
     [375, 812, 4],
-    [768, 1024, 4],
-    [1440, 900, 2],
+    [768, 1024, 3],
+    [1440, 900, 3],
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto(PREVIEW);
@@ -70,7 +70,6 @@ test('hero fits the first screen at 360, 375, 768 and 1440', async ({ page }) =>
       hero.locator('p.ui-lead'),
       hero.getByRole('link', { name: 'Start a project' }),
       hero.getByRole('link', { name: /^WhatsApp us/ }),
-      hero.getByRole('link', { name: 'See our work' }),
     ];
     for (const part of parts) {
       await expect(part, `${width}x${height}`).toBeInViewport({ ratio: 1 });
@@ -100,11 +99,13 @@ test('nav: one line, at most 72px, glass pill after scrolling', async ({ page })
         return { name: el.textContent, left: r.left, right: r.right, centre: r.top + r.height / 2 };
       }),
     );
-    // Phones and tablets, top of the page: the full lockup and the menu button. The pink button
-    // joins after scrolling, because the hero has its own right below (one pink button per screen).
+    // Phones and tablets: the full lockup and the menu button. Their "Start a project" is the
+    // bottom bar (see the sticky bar test); the desktop bar carries the button itself.
     expect(items.length, `items in the bar at ${width}`).toBe(width >= 1024 ? 6 : 2);
     const navCta = header.getByRole('link', { name: 'Start a project' });
     if (width < 1024) await expect(navCta).toBeHidden();
+    else await expect(navCta).toBeVisible();
+    await expect(header.locator('img[src="/brand/edd-lockup-horizontal.svg"]')).toBeVisible();
     for (const [index, item] of items.entries()) {
       expect(Math.abs(item.centre - items[0].centre), `${item.name} on the nav line`).toBeLessThanOrEqual(2);
       expect(item.left).toBeGreaterThanOrEqual(0);
@@ -121,8 +122,6 @@ test('nav: one line, at most 72px, glass pill after scrolling', async ({ page })
     const isPill = await pill.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius) >= el.getBoundingClientRect().height / 2);
     expect(isPill, 'pill shape').toBe(true);
     expect((await header.boundingBox())!.height, 'no height change when the pill appears').toBe(box.height);
-    await expect(navCta).toBeVisible();
-    expect((await navCta.boundingBox())!.x + (await navCta.boundingBox())!.width).toBeLessThanOrEqual(width);
   }
 });
 
@@ -135,9 +134,9 @@ test('phone menu opens and closes by tap, Escape, outside tap and link tap', asy
   // Tap: opens, focus moves into the sheet, the button says what it now does.
   await button.click();
   expect(await menuIsOpen(page)).toBe(true);
-  await expect(menu(page).getByRole('link', { name: 'Services' })).toBeFocused();
+  await expect(menu(page).getByRole('link', { name: 'Work' })).toBeFocused();
   await expect(button).toHaveAccessibleName('Close menu');
-  await expect(menu(page).getByRole('link')).toHaveText(['Services', 'Work', 'Process', 'FAQ', /^Call/, /^WhatsApp/]);
+  await expect(menu(page).getByRole('link')).toHaveText(['Work', 'Services', 'Process', 'FAQ', /^Call/, /^WhatsApp/]);
   await expectNoHorizontalOverflow(page);
 
   // Escape: closes and focus returns to the button.
@@ -176,9 +175,12 @@ for (const start of ['/', '/privacy']) {
         await menuButton(page).click();
         await menu(page).getByRole('link', { name: target.label }).click();
       } else {
-        // On phones the nav's button appears once the page has scrolled past the hero's own.
-        if (!isDesktop(page)) await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }));
-        await header.getByRole('link', { name: target.label }).click();
+        // Phones reach "Start a project" from the bottom bar, once the hero's own button is gone.
+        if (isDesktop(page)) await header.getByRole('link', { name: target.label }).click();
+        else {
+          await page.evaluate(() => window.scrollTo({ top: innerHeight * 1.5, behavior: 'instant' }));
+          await page.locator('[data-sticky-cta]').getByRole('link', { name: target.label }).click();
+        }
       }
       await expect(page).toHaveURL(new RegExp(`/#${target.id}$`));
       const heading = page.locator(`#${target.id}`).getByRole('heading', { level: 2 }).first();
@@ -192,29 +194,106 @@ for (const start of ['/', '/privacy']) {
   });
 }
 
-test('FAQ: six native details, one open at a time, Enter and Space toggle', async ({ page }) => {
+test('FAQ: four native details with the owner\'s facts, one open at a time, Enter and Space toggle', async ({ page }) => {
   await page.goto(PREVIEW);
   const items = page.locator('#faq details');
-  await expect(items).toHaveCount(6);
+  await expect(items).toHaveCount(4);
+  await expect(page.locator('#faq summary')).toHaveText([
+    'How much does it cost?',
+    'How long does it take?',
+    'Who owns the website?',
+    'What support do I get after launch?',
+  ]);
+  await expect(items.nth(0)).toContainText('Websites start from ₹19,999');
+  await expect(items.nth(0)).toContainText('50% to start and 50% before launch');
   expect(await items.evaluateAll((all) => new Set(all.map((d) => d.getAttribute('name'))).size)).toBe(1);
 
   const openState = () => items.evaluateAll((all) => all.map((d) => (d as HTMLDetailsElement).open));
-  expect(await openState()).toEqual([true, false, false, false, false, false]);
+  expect(await openState()).toEqual([true, false, false, false]);
 
   await items.nth(1).locator('summary').click();
-  expect(await openState()).toEqual([false, true, false, false, false, false]);
+  expect(await openState()).toEqual([false, true, false, false]);
   await expect(items.nth(1).locator('p')).toBeVisible();
   await expect(items.nth(0).locator('p')).toBeHidden();
 
   const third = items.nth(2).locator('summary');
   await third.focus();
   await page.keyboard.press('Enter');
-  expect(await openState()).toEqual([false, false, true, false, false, false]);
+  expect(await openState()).toEqual([false, false, true, false]);
   await expect(items.nth(2).locator('p')).toBeVisible();
   await page.keyboard.press('Space');
-  expect(await openState()).toEqual([false, false, false, false, false, false]);
+  expect(await openState()).toEqual([false, false, false, false]);
   await page.keyboard.press('Space');
-  expect(await openState()).toEqual([false, false, true, false, false, false]);
+  expect(await openState()).toEqual([false, false, true, false]);
+});
+
+test('services name the result and the owner\'s prices; process has three dated steps; founders have honest slots', async ({ page }) => {
+  await page.goto(PREVIEW);
+  const services = page.locator('#services ul > li');
+  await expect(services.locator('h3')).toHaveText(['Website', 'Custom app', 'Google review system', 'AI content and video', 'WhatsApp automation']);
+  await expect(services.locator('[data-price]')).toHaveText([
+    'From ₹19,999',
+    'Quoted after a 15-minute call',
+    'Quoted after a 15-minute call',
+    'Quoted after a 15-minute call',
+    'Quoted after a 15-minute call',
+  ]);
+  // The only price on the page is the owner's own.
+  expect((await page.locator('main').innerText()).match(/₹[\d,]+/g)).toEqual(['₹19,999', '₹19,999']);
+
+  const steps = page.locator('#process ol > li');
+  await expect(steps.locator('h3')).toHaveText(['Tell us', 'We build', 'You launch']);
+  await expect(steps.locator('p').first()).toHaveText('Day 1');
+  await expect(steps.nth(1)).toContainText('Week 1 to 2');
+  await expect(steps.nth(2)).toContainText('30 days of free fixes');
+
+  const founders = page.locator('#founders li');
+  await expect(founders.locator('h3')).toHaveText(['Yash', 'Gururaj']);
+  await expect(founders.locator('[data-photo-slot]')).toHaveCount(2);
+  // Until the owner adds photos and links there is no broken image and no dead link.
+  await expect(founders.locator('img')).toHaveCount(0);
+  await expect(founders.locator('a')).toHaveCount(0);
+});
+
+test('sticky "Start a project": phones get a bottom bar after the hero, desktop keeps it in the nav', async ({ page }) => {
+  await page.goto('/');
+  const bar = page.locator('[data-sticky-cta]');
+  if (isDesktop(page)) {
+    await expect(bar).toBeHidden();
+    await page.evaluate(() => window.scrollTo({ top: 3000, behavior: 'instant' }));
+    await expect(page.locator('body > header').getByRole('link', { name: 'Start a project' })).toBeInViewport();
+    return;
+  }
+  // The hero has its own two buttons: no second pink button on the first screen.
+  await expect(bar).not.toHaveAttribute('data-show');
+  await expect(bar).not.toBeInViewport();
+  await expect(page.locator('#top').getByRole('link', { name: 'Start a project' })).toBeInViewport();
+
+  await page.locator('#services').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 300));
+  await expect(bar).toHaveAttribute('data-show', '');
+  const start = bar.getByRole('link', { name: 'Start a project' });
+  const whatsapp = bar.getByRole('link', { name: /^WhatsApp/ });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await expect(start).toHaveAttribute('href', '/#contact');
+  await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/919284507574\?text=/);
+  for (const button of [start, whatsapp]) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // In the thumb zone: the bottom of the screen.
+  const viewport = page.viewportSize()!;
+  expect((await start.boundingBox())!.y).toBeGreaterThan(viewport.height - 100);
+
+  // It steps aside at the form, so it never covers a field or doubles the form's own button.
+  await page.locator('#contact form').scrollIntoViewIfNeeded();
+  await expect(bar).not.toHaveAttribute('data-show');
+  await expect(bar).not.toBeInViewport();
+
+  // At the very end it is back and the footer's last row sits above it, not under it.
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  const formStillOnScreen = await page.locator('#contact form').evaluate((f) => f.getBoundingClientRect().bottom > 0);
+  if (formStillOnScreen) return; // a tall screen shows the form and the footer together: the form's own button is there
+  await expect(bar).toHaveAttribute('data-show', '');
+  const pause = (await page.locator('body > footer').getByRole('button', { name: /motion/ }).boundingBox())!;
+  expect(pause.y + pause.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
 });
 
 test('footer: lockup, links, contact, copyright, and a motion control that survives a reload', async ({ page }) => {
@@ -225,15 +304,16 @@ test('footer: lockup, links, contact, copyright, and a motion control that survi
   await expect(footer.locator('img[src="/brand/edd-lockup-stacked.svg"]')).toBeVisible();
   await expect(footer.getByText('Elite Digital Dynamics', { exact: true })).toHaveCount(1);
   const links = footer.getByRole('navigation', { name: 'Footer' }).getByRole('link');
-  await expect(links).toHaveText(['Services', 'Work', 'Process', 'FAQ', 'Start a project']);
+  await expect(links).toHaveText(['Work', 'Services', 'Process', 'FAQ', 'Start a project']);
   expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual([
-    '/#services',
     '/#work',
+    '/#services',
     '/#process',
     '/#faq',
     '/#contact',
   ]);
   await expect(footer.getByRole('link', { name: '+91 92260 46693' })).toHaveAttribute('href', 'tel:+919226046693');
+  await expect(footer.getByRole('link', { name: '+91 92845 07574' })).toHaveAttribute('href', 'tel:+919284507574');
   await expect(footer.getByRole('link', { name: 'elitedigitaldynamics.26@gmail.com' })).toHaveAttribute(
     'href',
     'mailto:elitedigitaldynamics.26@gmail.com',
@@ -299,10 +379,10 @@ test('without JavaScript all section text is visible', async ({ browser, baseURL
   const page = await context.newPage();
   try {
     await page.goto(PREVIEW);
-    await expect(page.locator('#services ol > li h3')).toHaveCount(5);
-    await expect(page.locator('#services ol > li ul > li')).toHaveCount(15);
-    await expect(page.locator('#process ol > li')).toHaveCount(5);
-    await expect(page.locator('#faq summary')).toHaveCount(6);
+    await expect(page.locator('#services ul > li h3')).toHaveCount(5);
+    await expect(page.locator('#process ol > li')).toHaveCount(3);
+    await expect(page.locator('#founders li h3')).toHaveCount(2);
+    await expect(page.locator('#faq summary')).toHaveCount(4);
 
     // Every element that carries text is painted: not hidden, not transparent, not zero-sized.
     // Closed FAQ answers are the one exception; the browser opens them without script (below).
@@ -322,8 +402,8 @@ test('without JavaScript all section text is visible', async ({ browser, baseURL
     });
     expect(hidden).toEqual([]);
 
-    await page.locator('#faq summary').nth(4).click();
-    await expect(page.locator('#faq details').nth(4).locator('p')).toBeVisible();
+    await page.locator('#faq summary').nth(3).click();
+    await expect(page.locator('#faq details').nth(3).locator('p')).toBeVisible();
     await expect(page.locator('#faq details').nth(0).locator('p')).toBeHidden();
   } finally {
     await context.close();

@@ -18,7 +18,7 @@ export function StickyCta() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const hide = document.querySelectorAll('[data-hero-cta], #contact');
+    const hide = document.querySelectorAll('[data-hero-cta], #contact form');
     const onScreen = new Set<Element>();
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -36,10 +36,10 @@ export function StickyCta() {
 
   return (
     <div data-sticky-cta="sticky-bar" data-show={show ? '' : undefined} inert={!show} className="sticky-cta lg:hidden">
-      <Button href={CTA.href} className="grow">
+      <Button href={CTA.href} className="min-w-0 grow">
         {CTA.label}
       </Button>
-      <Button href={waLink()} external variant="ghost" icon={<WhatsappLogo />}>
+      <Button href={waLink()} external variant="ghost" icon={<WhatsappLogo />} className="min-w-0 shrink">
         WhatsApp
       </Button>
     </div>

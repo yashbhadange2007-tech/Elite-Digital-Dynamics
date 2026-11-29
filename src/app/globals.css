@@ -409,6 +409,13 @@
     visibility: visible;
   }
 
+  /* A phone on its side has little height to spare: a slimmer bar. */
+  @media (max-height: 30rem) {
+    .sticky-cta {
+      padding-block: var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    }
+  }
+
   html[data-motion='full'] .sticky-cta {
     transition:
       translate var(--dur-2) var(--ease-out),

@@ -7,7 +7,7 @@ import { expect, expectNoHorizontalOverflow, expectNoVercelText, test } from './
  */
 test.skip(!process.env.BASE_URL, 'run against a production server (set BASE_URL)');
 
-const PAGES = ['/', '/privacy'];
+const PAGES = ['/', '/privacy', '/work/socialsync'];
 
 for (const path of PAGES) {
   test(`${path}: security headers, no blocked content, no ".vercel.app" text`, async ({ page }) => {

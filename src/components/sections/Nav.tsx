@@ -45,7 +45,7 @@ export default function Nav() {
     <header className="sticky top-0">
       <Container className="flex min-h-(--nav-h) items-center justify-between gap-2">
         {/* The logo gets its own capsule (never blurred), so it stays readable over the page text. */}
-        <Link href="/" className={cn(pill(false), 'nav-logo relative -ml-1 inline-flex items-center overflow-hidden lg:-ml-3 lg:px-3')}>
+        <Link href="/" className={cn(pill(false), 'nav-logo relative -ml-1 inline-flex min-h-11 items-center overflow-hidden lg:-ml-3 lg:px-3')}>
           {/* The full name on every screen size. On phones the pink button lives in the bottom
               bar (StickyCta), so the name always has room. */}
           <Logo variant="horizontal" height={40} decorative className="max-lg:h-8 max-lg:w-auto" />

@@ -210,3 +210,18 @@ Privacy and 404: single column, max `44rem`, static CSS glow top-right, no sculp
 11. design-taste "max one accent colour" **lost** to the owner's palette (blue and pink), but the split is strict: blue is atmosphere and structure, pink is only tap targets (section 2, Pink discipline).
 12. The original brief said "real-time 3D, not a video". The owner **reversed** it in November 2026: the WebGL rings looked thin and broke phone layouts, so pre-rendered video replaced them. No three.js ships.
 13. Owner preferred frame scrubbing on desktop only; on phones scroll moves the layer and the clip plays on its own, because scrubbing video stutters on many phones.
+
+## 12. Conversion rework (November 2026)
+
+The page was a showpiece; it is now built to turn a visitor into an enquiry. Sections 1 to 11 still hold for colour, type, glass and the sculpture. What changed:
+
+- **Order:** hero, proof (work cards, then testimonials once real ones exist), services, process, founders, FAQ, enquiry. The SocialSync demo has its own page, `/work/socialsync`, opened from its card.
+- **Hero:** eyebrow, h1 (56px on desktop so the longer headline sets in three lines), one line, exactly two buttons: "Start a project" and "WhatsApp us".
+- **Work card:** leads with one line in `--text-lead`, white: what the client's customers can now do. A capability we built, never a number we cannot prove.
+- **Services:** five rows in one panel. Left: name and price in `--color-blue-300` (`--text-small`, weight 500). Right: the result for the owner in `--text-lead`. No numbers on the rows: it is a menu, not a sequence.
+- **Process:** three steps; the label above each step is when it happens ("Day 1", "Week 1 to 2", "Launch"), in the number-label style.
+- **Founders:** two glass cards. Photo slot 80px (96px desktop), `--radius-card`, showing the initial in `--color-blue-300` until a photo exists. Links render only when their URL exists.
+- **Enquiry form:** four steps, one question per screen. Each answer is a row at least 52px high with a native radio; the chosen row gets a pink border and a faint pink fill (it is tappable, so pink is allowed). "Step 2 of 4" in words above a 4px blue progress bar. Back keeps every answer. Buttons sit under the question, the main one full width on phones.
+- **Sticky bar (below 1024px):** "Start a project" (pink, grows) and "WhatsApp" (ghost) fixed to the bottom edge, `rgb(8 12 23 / 0.94)` with a hairline on top. Hidden while the hero's own buttons or the form are on screen, so there is one pink button per screen and it never covers a field. The desktop nav carries the button instead.
+- **Intro:** no cover. The nav wordmark wipes in (900ms) and a pink line sweeps under it; the hero is visible and usable from the first frame. Once per session, ended by any tap, key or scroll, never under reduced motion.
+- **Honesty rules:** no invented numbers, clients, reviews or quotes. Prices, timelines, payment terms, ownership and support are the owner's own words. Testimonials render nothing until the owner adds screenshots a client has agreed to, with phone numbers hidden.

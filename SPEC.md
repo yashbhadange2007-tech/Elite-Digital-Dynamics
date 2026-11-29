@@ -1,5 +1,7 @@
 # SPEC: Elite Digital Dynamics website
 
+> **Conversion rework, November 2026.** Section order, hero, services, process, FAQ and the enquiry form below are superseded. Current copy lives in `src/components/sections/content.ts`, `src/lib/services.ts`, `src/lib/founders.ts` and `src/components/work/`; the rules are in `DESIGN.md` section 12.
+
 Written with `build-premium-website`. Source of truth for structure and words. Values (colour, type, spacing, motion) are in `DESIGN.md`. Contracts are in `docs/ARCHITECTURE.md`.
 
 ## 1. Brief in six lines

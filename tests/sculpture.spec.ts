@@ -117,7 +117,7 @@ test.describe('still page', () => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'still');
     await expect(page.locator('html')).not.toHaveAttribute('data-intro');
-    await expect(page.locator('.intro')).toBeHidden();
+    expect(await page.locator('.nav-logo img').evaluate((img) => getComputedStyle(img).animationName)).toBe('none');
     await page.waitForTimeout(1200);
     const layer = page.locator('[data-sculpture]');
     await expect(layer).toHaveAttribute('data-sculpture', 'still');
@@ -149,21 +149,38 @@ test.describe('still page', () => {
 test.describe('intro', () => {
   test.use({ skipIntro: false });
 
-  test('plays once per session, about 1.5 s, and never blocks the page', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'commit' });
+  test('plays once per session, under 2 s, in the nav, and never hides the hero or its buttons', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-intro', 'play');
-    const intro = page.locator('.intro');
-    await expect(intro).toBeVisible();
-    expect(await intro.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
-    expect((await intro.innerText()).replace(/\s+/g, '')).toBe('ELITEDIGITALDYNAMICS');
-    // The page is already there underneath.
-    await expect(page.locator('h1')).toHaveCount(1);
+
+    // While it plays: the wordmark animates inside the nav, and nothing covers the page.
+    const logo = page.locator('.nav-logo img');
+    expect(await logo.evaluate((img) => getComputedStyle(img).animationName)).toBe('intro-wipe');
+    const duration = await page.evaluate(() => {
+      const of = (el: Element, pseudo?: string) => {
+        const style = getComputedStyle(el, pseudo);
+        return parseFloat(style.animationDuration) + parseFloat(style.animationDelay);
+      };
+      const link = document.querySelector('.nav-logo')!;
+      return Math.max(of(link.querySelector('img')!), of(link, '::after'));
+    });
+    expect(duration, 'longest part of the intro, in seconds').toBeLessThan(2);
+    for (const name of ['Start a project', /^WhatsApp us/]) {
+      const button = page.locator('#top').getByRole('link', { name });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      // The element under the middle of the button is the button itself: nothing is in front.
+      expect(await button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      })).toBe(true);
+    }
+    await expect(page.locator('h1')).toBeInViewport();
 
     await expect(html).not.toHaveAttribute('data-intro', { timeout: 2500 });
-    await expect(intro).toBeHidden();
+    expect(await logo.evaluate((img) => getComputedStyle(img).animationName)).toBe('none');
 
-    await page.reload({ waitUntil: 'commit' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(300);
     await expect(html).not.toHaveAttribute('data-intro');
   });
@@ -177,7 +194,7 @@ test.describe('intro', () => {
       if (how === 'tap') await page.locator('body').dispatchEvent('pointerdown');
       if (how === 'scroll') await page.evaluate(() => window.scrollTo(0, 200));
       await expect(html).not.toHaveAttribute('data-intro', { timeout: 400 });
-      await expect(page.locator('.intro')).toBeHidden();
+      expect(await page.locator('.nav-logo img').evaluate((img) => getComputedStyle(img).animationName)).toBe('none');
     });
   }
 });
@@ -272,7 +289,10 @@ test('text stays readable over the sculpture at every scroll position (WCAG AA o
       const out: { text: string; color: string; size: number; weight: number; x: number; y: number; w: number; h: number }[] = [];
       // Page text that has scrolled under the sticky nav is covered by it, not shown: skip it.
       const navBottom = document.querySelector('body > header')!.getBoundingClientRect().bottom;
-      for (const scope of document.querySelectorAll('body > header, main, body > footer')) {
+      // The same for the phone's bottom bar while it is up.
+      const bar = document.querySelector('[data-sticky-cta][data-show]');
+      const barTop = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect().top : innerHeight;
+      for (const scope of document.querySelectorAll('body > header, main, body > footer, [data-sticky-cta][data-show]')) {
         const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const text = node.textContent?.trim() ?? '';
@@ -284,6 +304,7 @@ test('text stays readable over the sculpture at every scroll position (WCAG AA o
           range.selectNodeContents(node);
           for (const rect of range.getClientRects()) {
             if (scope.tagName !== 'HEADER' && rect.top < navBottom) continue;
+            if (!scope.hasAttribute('data-sticky-cta') && rect.bottom > barTop) continue;
             if (rect.width < 6 || rect.height < 6 || rect.top < 0 || rect.bottom > innerHeight || rect.left < 0 || rect.right > innerWidth) continue;
             out.push({ text: text.slice(0, 40), color: style.color, size: parseFloat(style.fontSize), weight: Number(style.fontWeight), x: rect.left, y: rect.top, w: rect.width, h: rect.height });
           }
