@@ -1,8 +1,9 @@
+import { FOUNDERS } from '@/lib/founders';
 import { SERVICES } from '@/lib/services';
 import { site } from '@/lib/site';
 
 /**
- * Local-business structured data, built only from src/lib/site.ts and src/lib/services.ts.
+ * Business structured data, built only from src/lib/site.ts and src/lib/services.ts.
  * Facts that do not exist (rating, price range, opening hours, geo, founding date, social
  * profiles) are left out on purpose (SPEC.md section 4).
  */
@@ -23,6 +24,7 @@ export const jsonLd = {
     addressCountry: site.address.country,
   },
   areaServed: { '@type': 'City', name: site.address.locality },
+  founder: FOUNDERS.map((f) => ({ '@type': 'Person', name: f.name })),
   makesOffer: SERVICES.map((s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.name } })),
 };
 

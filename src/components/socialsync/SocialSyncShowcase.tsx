@@ -4,14 +4,17 @@ import { Heading } from '@/components/ui/Heading';
 import { DemoLoader } from './DemoLoader';
 import styles from './socialsync.module.css';
 
-/** "Our work: SocialSync demo" section (SPEC.md). The demo itself loads late (DemoLoader). */
-export default function SocialSyncShowcase() {
+/**
+ * The SocialSync demo with its introduction. It has its own page (/work/socialsync), opened from
+ * the work card; `headingLevel` is 1 there. The demo itself loads late (DemoLoader).
+ */
+export default function SocialSyncShowcase({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) {
   return (
-    <section id="demo" data-pose="demo" aria-labelledby="demo-title" className="ui-section">
+    <section id="demo" aria-labelledby="demo-title" className="ui-section">
       <Container className={styles.layout}>
         <div className={styles.intro}>
           <Eyebrow>App we built</Eyebrow>
-          <Heading level={2} id="demo-title">
+          <Heading level={headingLevel} id="demo-title">
             SocialSync: one post, three platforms.
           </Heading>
           <p className="ui-lead">

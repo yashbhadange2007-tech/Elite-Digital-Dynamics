@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Faq from '@/components/sections/Faq';
+import Founders from '@/components/sections/Founders';
 import Hero from '@/components/sections/Hero';
 import Process from '@/components/sections/Process';
 import Services from '@/components/sections/Services';
@@ -17,6 +18,7 @@ export default function SectionsPreview() {
       <Hero />
       <Services />
       <Process />
+      <Founders />
       <Faq />
     </main>
   );

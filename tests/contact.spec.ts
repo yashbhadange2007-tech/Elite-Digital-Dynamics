@@ -1,397 +1,296 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Request, Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { expect, expectNoHorizontalOverflow, test } from './fixtures';
 
 /**
- * Enquiry form, contact block and logo stage (agent E), on /preview/contact.
- * `?key=none` is the shipped WhatsApp / email mode; `?key=demo` is key mode with a dummy key.
- * Web3Forms is ALWAYS mocked: every test routes api.web3forms.com and counts what reached it.
+ * The four-step enquiry form, on /preview/contact (`?key=demo` turns on Web3Forms mode).
+ * Web3Forms is always mocked; WhatsApp and email go through `window.open`, which is recorded.
  */
+test.describe.configure({ retries: 1 }); // the dev server is shared: a hot reload can hit a test
 
-// The dev server is shared: another area's edit can hot-reload the page in the middle of a test.
-test.describe.configure({ retries: 1 });
-
+const KEY = '/preview/contact?key=demo';
+const NO_KEY = '/preview/contact';
+const WEB3FORMS = 'https://api.web3forms.com/**';
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const API = 'https://api.web3forms.com/**';
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
-const VISITOR = {
-  name: 'Asha Patil',
-  phone: '92260 46693',
-  email: 'asha@example.in',
-  business: 'Asha Salon & Spa',
-  service: 'WhatsApp Automation',
-  message: 'Two branches in Pune, we need booking reminders.',
-};
+type Seams = { __opened: string[]; __events: unknown[][] };
 
-const MSG = {
-  summary: 'Please fix the following before sending:',
-  name: 'Enter your name.',
-  phone: 'Enter a 10-digit Indian mobile number, for example 98765 43210.',
-  email: 'That email address does not look right.',
-  notice: 'This opens WhatsApp or your email app with your details filled in. Nothing is sent until you press send there.',
-  openedWa: 'WhatsApp opened with your message. Press send there to reach us.',
-  openedMail: 'Your email app opened with your message. Press send there to reach us.',
-  failure: 'That did not go through. Your details are still here. Try again, or send them on WhatsApp or by email.',
-};
-
-const field = {
-  name: (page: Page) => page.getByLabel('Your name'),
-  phone: (page: Page) => page.getByLabel('Phone number'),
-  email: (page: Page) => page.getByLabel('Email'),
-  business: (page: Page) => page.getByLabel('Business name'),
-  service: (page: Page) => page.getByLabel('What do you need?'),
-  message: (page: Page) => page.getByLabel('Message'),
-};
-
-/** Routes Web3Forms with `respond` and records every request that got there. */
-async function mockApi(page: Page, respond: (route: Route) => Promise<void>) {
-  const calls: Request[] = [];
-  await page.route(API, async (route) => {
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-    calls.push(route.request());
-    try {
-      await respond(route);
-    } catch {
-      /* the page gave up on the request first (timeout test) */
-    }
-  });
-  return calls;
-}
-
-const json = (status: number, body: object) => (route: Route) =>
-  route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
-
-/** Replaces window.open (the one seam both openers use) so nothing leaves the page. */
-async function recordOpens(page: Page) {
+async function open(page: Page, url: string) {
   await page.addInitScript(() => {
-    const opened: string[] = [];
-    (window as unknown as { __opened: string[] }).__opened = opened;
-    window.open = (url) => {
-      opened.push(String(url));
+    const w = window as unknown as Seams & { va: (...args: unknown[]) => void };
+    w.__opened = [];
+    w.__events = [];
+    w.va = (...args) => w.__events.push(args);
+    window.open = (target?: string | URL) => {
+      w.__opened.push(String(target));
       return null;
     };
   });
+  await page.goto(url);
 }
-const opened = (page: Page) => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
+const form = (page: Page) => page.locator('#contact form');
+const next = (page: Page) => form(page).getByRole('button', { name: 'Next' });
+const opened = (page: Page) => page.evaluate(() => (window as unknown as Seams).__opened);
+const events = (page: Page) => page.evaluate(() => (window as unknown as Seams).__events);
 
-async function open(page: Page, query = 'key=none') {
-  await page.goto(`/preview/contact?${query}`);
-  // Hydrated: React has attached its props to the form.
-  await page.waitForFunction(() => {
-    const form = document.querySelector('#contact form');
-    return !!form && Object.keys(form).some((key) => key.startsWith('__reactProps'));
-  });
+/** Steps 1 to 3, then the contact details. Leaves the form on step 4, ready to send. */
+async function answerAll(page: Page) {
+  await form(page).getByLabel('WhatsApp automation').check();
+  await next(page).click();
+  await form(page).getByLabel('Salon').check();
+  await next(page).click();
+  await form(page).getByLabel('₹15,000–30,000').check();
+  await next(page).click();
+  await form(page).getByLabel('Your name').fill('Asha Patil');
+  await form(page).getByLabel('Phone number').fill('98220 12345');
+  await form(page).getByLabel('Email').fill('asha@example.in');
 }
+const ANSWERS = ['WhatsApp automation', 'Salon', '₹15,000–30,000', 'Asha Patil', '+919822012345', 'asha@example.in'];
 
-async function fill(page: Page) {
-  await field.name(page).fill(VISITOR.name);
-  await field.phone(page).fill(VISITOR.phone);
-  await field.email(page).fill(VISITOR.email);
-  await field.business(page).fill(VISITOR.business);
-  await field.service(page).selectOption(VISITOR.service);
-  await field.message(page).fill(VISITOR.message);
-}
+test('four steps, one question per screen, with progress; going back keeps every answer', async ({ page }) => {
+  await open(page, NO_KEY);
+  await expect(page.locator('#contact').getByRole('heading', { level: 2 })).toHaveText('Tell us what you need.');
+  await expect(page.locator('#contact')).toContainText('We reply within 24 hours.');
 
-async function expectEntriesKept(page: Page) {
-  for (const [key, value] of Object.entries(VISITOR)) await expect(field[key as keyof typeof VISITOR](page)).toHaveValue(value);
-}
+  const f = form(page);
+  await expect(f).toHaveAttribute('data-step', '1');
+  await expect(f.getByText('Step 1 of 4')).toBeVisible();
+  await expect(f.locator('progress')).toHaveJSProperty('value', 1);
+  await expect(f.locator('fieldset')).toHaveCount(1);
+  await expect(f.locator('legend')).toHaveText('What do you need?');
+  await expect(f.getByRole('radio')).toHaveCount(6);
+  await expect(f.getByRole('button', { name: /Back/ })).toHaveCount(0);
 
-test.describe('logo stage (E8)', () => {
-  test('one square stage with the 2D mark as the fallback, tagline under it', async ({ page }) => {
-    await open(page);
-    const stage = page.locator('[data-logo-stage]');
-    await expect(stage).toHaveCount(1);
-    await expect(stage).toHaveAttribute('data-pose', 'contact');
-    await expect(page.locator('[data-pose="contact"]')).toHaveCount(1);
-    await expect(page.locator('#contact')).not.toHaveAttribute('data-pose');
+  // An answer is needed before moving on, and the message says what to do.
+  await next(page).click();
+  await expect(f).toHaveAttribute('data-step', '1');
+  await expect(f.locator('#enquiry-need-error')).toContainText('Choose one');
+  await f.getByLabel('Custom app').check();
+  await expect(f.locator('#enquiry-need-error')).toHaveCount(0);
+  await next(page).click();
 
-    const size = (page.viewportSize()?.width ?? 0) >= 1024 ? 220 : 168;
-    const box = (await stage.boundingBox())!;
-    expect([box.width, box.height]).toEqual([size, size]);
+  await expect(f.locator('legend')).toHaveText('What kind of business is it?');
+  await expect(f.locator('legend')).toBeFocused();
+  await expect(f.getByRole('radio')).toHaveCount(5);
+  await f.getByLabel('Hotel').check();
+  await next(page).click();
 
-    const mark = stage.locator('img');
-    await expect(mark).toHaveAttribute('src', '/brand/edd-mark.svg');
-    await expect(mark).toBeVisible();
-    await page.evaluate(() => (document.documentElement.dataset.scene = 'live'));
-    await expect(mark).toBeHidden();
-    await page.evaluate(() => (document.documentElement.dataset.scene = 'poster'));
-    await expect(mark).toBeVisible();
+  // Budget is optional: all four ranges and "Not sure yet", and Next works with none chosen.
+  await expect(f.getByText('Step 3 of 4')).toBeVisible();
+  await expect(f.locator('legend')).toContainText('(optional)');
+  for (const range of ['Under ₹15,000', '₹15,000–30,000', '₹30,000–60,000', '₹60,000+', 'Not sure yet']) {
+    await expect(f.getByLabel(range, { exact: true })).toBeVisible();
+  }
+  await next(page).click();
+  await expect(f).toHaveAttribute('data-step', '4');
+  await expect(f.locator('progress')).toHaveJSProperty('value', 4);
+  await f.getByLabel('Your name').fill('Asha');
 
-    const tagline = page.locator('#contact').getByText('Your Vision, Our Innovation', { exact: true });
-    expect((await tagline.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
-  });
+  // All the way back and forward again: nothing is lost.
+  for (const step of ['3', '2', '1']) {
+    await f.getByRole('button', { name: /Back/ }).click();
+    await expect(f).toHaveAttribute('data-step', step);
+  }
+  await expect(f.getByLabel('Custom app')).toBeChecked();
+  await next(page).click();
+  await expect(f.getByLabel('Hotel')).toBeChecked();
+  await next(page).click();
+  await next(page).click();
+  await expect(f.getByLabel('Your name')).toHaveValue('Asha');
 });
 
-test.describe('contact block (E7)', () => {
-  test('phones, email, WhatsApp and address match site.ts', async ({ page }) => {
-    await open(page);
-    const block = page.locator('#contact');
-    await expect(block.locator('a[href="tel:+919226046693"]')).toContainText('+91 92260 46693');
-    await expect(block.locator('a[href="tel:+919284507574"]')).toContainText('+91 92845 07574');
-    await expect(block.locator('a[href="mailto:elitedigitaldynamics.26@gmail.com"]')).toHaveText(/elitedigitaldynamics\.26@gmail\.com/);
-    await expect(block.getByRole('link', { name: /Chat on WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/919226046693');
-    await expect(block.locator('address')).toHaveText('102-B Devratna Apartment, Shirole Gali, Shivaji Nagar, Pune');
-  });
-});
+test.describe('with a Web3Forms key (mocked)', () => {
+  test('sending, then "We\'ll reply within 24 hours" with a WhatsApp button', async ({ page }, testInfo) => {
+    let body: Record<string, unknown> = {};
+    await page.route(WEB3FORMS, async (route: Route) => {
+      body = route.request().postDataJSON();
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.fulfill({ json: { success: true } });
+    });
+    await open(page, KEY);
+    await answerAll(page);
+    await page.screenshot({ path: testInfo.snapshotPath('step-4.png') });
+    await form(page).getByRole('button', { name: 'Send enquiry' }).click();
 
-test.describe('no-key mode (E2, E3)', () => {
-  test('invalid submit: summary, focus, exact messages, cleared on blur', async ({ page }) => {
-    const calls = await mockApi(page, json(500, {}));
-    await open(page);
-    await expect(page.getByText(MSG.notice)).toBeVisible();
+    const sending = form(page).getByRole('button', { name: 'Sending…' });
+    await expect(sending).toBeVisible();
+    await expect(sending).toHaveAttribute('aria-disabled', 'true');
 
-    await field.email(page).fill('asha@');
-    await page.getByRole('button', { name: 'Send on WhatsApp' }).click();
+    const sent = page.locator('[data-enquiry="sent"]');
+    await expect(sent.getByRole('heading')).toHaveText('Thanks, Asha Patil. We’ll reply within 24 hours.');
+    await expect(sent.getByRole('heading')).toBeFocused();
+    const whatsapp = sent.getByRole('link', { name: /^WhatsApp us/ });
+    await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/919284507574\?text=/);
+    await page.screenshot({ path: testInfo.snapshotPath('sent.png') });
 
-    const summary = page.locator('#contact').getByRole('alert');
-    await expect(summary).toContainText(MSG.summary);
-    await expect(field.name(page)).toBeFocused();
-    for (const key of ['name', 'phone', 'email'] as const) {
-      await expect(field[key](page)).toHaveAttribute('aria-invalid', 'true');
-      await expect(field[key](page)).toHaveAccessibleDescription(new RegExp(MSG[key].replace(/\./g, '\\.')));
-      await expect(page.locator(`#enquiry-${key}-error`)).toHaveText(MSG[key]);
-    }
-    await expect(field.business(page)).toHaveAttribute('aria-invalid', 'false');
-
-    await field.name(page).fill(VISITOR.name);
-    await expect(page.locator('#enquiry-name-error')).toHaveText(MSG.name); // not before blur
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#enquiry-name-error')).toHaveCount(0);
-    await expect(field.name(page)).toHaveAttribute('aria-invalid', 'false');
-    await expect(summary).not.toContainText('Your name');
-
-    await field.phone(page).fill('5226046693');
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#enquiry-phone-error')).toHaveText(MSG.phone);
-    expect(calls).toHaveLength(0);
-  });
-
-  test('WhatsApp and email open pre-filled, say "opened", keep the entries', async ({ page }) => {
-    const calls = await mockApi(page, json(500, {}));
-    await recordOpens(page);
-    await open(page);
-    await fill(page);
-
-    await page.getByRole('button', { name: 'Send on WhatsApp' }).click();
-    await expect(page.locator('#contact').getByRole('status')).toContainText(MSG.openedWa);
-    await expect(page.locator('#contact').getByRole('status').getByRole('link', { name: 'Call +91 92260 46693' })).toHaveAttribute('href', 'tel:+919226046693');
-    let urls = await opened(page);
-    expect(urls).toHaveLength(1);
-    const wa = new URL(urls[0]);
-    expect(wa.origin + wa.pathname).toBe('https://wa.me/919226046693');
-    const text = wa.searchParams.get('text')!;
-    for (const value of [VISITOR.name, '+919226046693', VISITOR.email, VISITOR.business, VISITOR.service, VISITOR.message]) {
-      expect(text).toContain(value);
-    }
-    await expectEntriesKept(page);
-
-    await page.getByRole('button', { name: 'Send by email' }).click();
-    await expect(page.locator('#contact').getByRole('status')).toContainText(MSG.openedMail);
-    urls = await opened(page);
-    expect(urls).toHaveLength(2);
-    expect(urls[1].startsWith('mailto:elitedigitaldynamics.26@gmail.com?')).toBe(true);
-    const query = new URLSearchParams(urls[1].split('?')[1]);
-    expect(query.get('subject')).toBe(`Project enquiry from ${VISITOR.name}`);
-    for (const value of [VISITOR.name, '+919226046693', VISITOR.email, VISITOR.business, VISITOR.service, VISITOR.message]) {
-      expect(query.get('body')).toContain(value);
-    }
-    await expectEntriesKept(page);
-
-    // "sent" never appears as a claim: only inside the notice ("Nothing is sent until...").
-    const form = await page.locator('#contact form').innerText();
-    expect(form.replace(MSG.notice, '')).not.toMatch(/\bsent\b/i);
-    expect(calls).toHaveLength(0);
-  });
-});
-
-test.describe('key mode against mocks (E4)', () => {
-  test('success: body, thanks panel with focus, Send another', async ({ page }) => {
-    const calls = await mockApi(page, json(200, { success: true, message: 'Email sent successfully!' }));
-    await open(page, 'key=demo');
-    await fill(page);
-    await page.getByRole('button', { name: 'Send enquiry' }).click();
-
-    const panel = page.locator('#contact').getByRole('status');
-    const heading = panel.getByRole('heading', { name: `Thanks, ${VISITOR.name}. Your enquiry is with us.` });
-    await expect(heading).toBeFocused();
-    await expect(panel).toContainText('We will reply by phone or email.');
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method()).toBe('POST');
-    expect(calls[0].postDataJSON()).toEqual({
+    expect(body).toMatchObject({
       access_key: 'demo-key-for-tests',
-      subject: `New enquiry from ${VISITOR.name}`,
-      from_name: 'Elite Digital Dynamics website',
-      ...VISITOR,
-      phone: '+919226046693',
+      need: 'WhatsApp automation',
+      business: 'Salon',
+      budget: '₹15,000–30,000',
+      name: 'Asha Patil',
+      phone: '+919822012345',
+      email: 'asha@example.in',
       botcheck: false,
     });
-
-    await page.getByRole('button', { name: 'Send another' }).click();
-    await expect(field.name(page)).toBeFocused();
-    for (const key of Object.keys(field) as (keyof typeof field)[]) await expect(field[key](page)).toHaveValue('');
-    expect(calls).toHaveLength(1);
+    expect(await events(page)).toEqual([
+      ['event', { name: 'enquiry_sent', data: { via: 'form', need: 'WhatsApp automation', business: 'Salon', budget: '₹15,000–30,000' } }],
+    ]);
   });
 
-  test('pending: "Sending…" on an aria-disabled button', async ({ page }) => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const calls = await mockApi(page, async (route) => {
-      await held;
-      await json(200, { success: true })(route);
+  test('contact details are checked before anything is sent', async ({ page }) => {
+    let requests = 0;
+    await page.route(WEB3FORMS, (route) => {
+      requests++;
+      return route.fulfill({ json: { success: true } });
     });
-    await open(page, 'key=demo');
-    await fill(page);
-    await page.getByRole('button', { name: 'Send enquiry' }).click();
-    const button = page.getByRole('button', { name: 'Sending…' });
-    await expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(await button.evaluate((el: HTMLButtonElement) => el.disabled)).toBe(false); // aria-disabled, not disabled
-    await button.click({ force: true }); // a second press sends nothing more
-    release();
-    await expect(page.getByRole('heading', { name: /Thanks, Asha Patil/ })).toBeFocused();
-    expect(calls).toHaveLength(1);
+    await open(page, KEY);
+    await answerAll(page);
+    await form(page).getByLabel('Your name').fill('');
+    await form(page).getByLabel('Phone number').fill('12345');
+    await form(page).getByLabel('Email').fill('asha@');
+    await form(page).getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(form(page).locator('#enquiry-name-error')).toHaveText('Enter your name.');
+    await expect(form(page).locator('#enquiry-phone-error')).toContainText('10-digit Indian mobile number');
+    await expect(form(page).locator('#enquiry-email-error')).toContainText('does not look right');
+    await expect(form(page).getByLabel('Your name')).toBeFocused();
+    await expect(form(page).getByLabel('Phone number')).toHaveAttribute('aria-invalid', 'true');
+    expect(requests).toBe(0);
   });
 
-  const failures: [string, string, (route: Route) => Promise<void>][] = [
-    ['HTTP 400', '', json(400, { success: false, message: 'Invalid access key' })],
-    ['HTTP 429', '', json(429, { success: false, message: 'Too many requests' })],
-    ['200 with success false', '', json(200, { success: false, message: 'Spam detected' })],
-    ['aborted request', '', (route) => route.abort('connectionreset')],
-    ['timeout', '&timeout=1000', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 2500));
-      await json(200, { success: true })(route);
-    }],
-  ];
+  test.describe('when sending fails', () => {
+    test.use({ allowedConsoleErrors: [/500/] });
 
-  for (const [name, query, respond] of failures) {
-    test(`failure (${name}): message, entries kept, both fallbacks offered`, async ({ page }) => {
-      const calls = await mockApi(page, respond);
-      await recordOpens(page);
-      await open(page, `key=demo${query}`);
-      await fill(page);
-      await page.getByRole('button', { name: 'Send enquiry' }).click();
+    test('says so, keeps the answers, and offers Try again and WhatsApp', async ({ page }, testInfo) => {
+      let ok = false;
+      await page.route(WEB3FORMS, (route) => (ok ? route.fulfill({ json: { success: true } }) : route.fulfill({ status: 500, json: {} })));
+      await open(page, KEY);
+      await answerAll(page);
+      await form(page).getByRole('button', { name: 'Send enquiry' }).click();
 
-      await expect(page.locator('#contact').getByRole('alert').filter({ hasText: MSG.failure })).toBeVisible();
-      await expectEntriesKept(page);
-      await expect(page.getByRole('button', { name: 'Send on WhatsApp' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Send by email' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Send enquiry' })).toBeVisible();
-      expect(calls).toHaveLength(1);
+      await expect(page.locator('[data-enquiry="error"]')).toContainText('That did not send. Your answers are still here.');
+      await expect(form(page).getByLabel('Your name')).toHaveValue('Asha Patil');
+      await page.screenshot({ path: testInfo.snapshotPath('error.png') });
+      expect(await events(page)).toEqual([]);
 
-      await page.getByRole('button', { name: 'Send on WhatsApp' }).click();
-      await expect(page.locator('#contact').getByRole('status')).toContainText(MSG.openedWa);
-      expect((await opened(page))[0]).toMatch(/^https:\/\/wa\.me\/919226046693\?text=/);
-      expect(calls).toHaveLength(1);
+      await expect(form(page).getByRole('button', { name: 'Try again' })).toBeVisible();
+
+      // WhatsApp carries the same answers.
+      await form(page).getByRole('button', { name: 'Send on WhatsApp' }).click();
+      const [url] = await opened(page);
+      expect(url).toMatch(/^https:\/\/wa\.me\/919284507574\?text=/);
+      for (const answer of ANSWERS) expect(decodeURIComponent(url)).toContain(answer);
+
+      // And sending again works once the service is back.
+      ok = true;
+      await form(page).getByRole('button', { name: 'Send enquiry' }).click();
+      await expect(page.locator('[data-enquiry="sent"]')).toBeVisible();
     });
-  }
-});
+  });
 
-test.describe('spam (E5)', () => {
   test('honeypot ticked: thanks shown, nothing sent', async ({ page }) => {
-    const calls = await mockApi(page, json(200, { success: true }));
-    await open(page, 'key=demo');
-    const trap = page.locator('input[name="botcheck"]');
-    await expect(trap).toHaveAttribute('tabindex', '-1');
-    await expect(trap).toHaveAttribute('autocomplete', 'off');
-    await expect(page.locator('div[aria-hidden="true"]:has(input[name="botcheck"])')).toHaveCount(1);
-    await fill(page);
-    await trap.evaluate((box: HTMLInputElement) => (box.checked = true));
-    await page.getByRole('button', { name: 'Send enquiry' }).click();
-    await expect(page.getByRole('heading', { name: /Thanks, Asha Patil/ })).toBeFocused();
-    expect(calls).toHaveLength(0);
-  });
-
-  test('autofill-speed submit right after load is sent, not dropped', async ({ page }) => {
-    const calls = await mockApi(page, json(200, { success: true }));
-    await open(page, 'key=demo');
-    await page.evaluate((visitor) => {
-      for (const [key, value] of Object.entries(visitor)) {
-        (document.querySelector(`[name="${key}"]`) as HTMLInputElement).value = value;
-      }
-      document.querySelector<HTMLButtonElement>('button[value="web3forms"]')!.click();
-    }, VISITOR);
-    await expect(page.getByRole('heading', { name: /Thanks, Asha Patil/ })).toBeFocused();
-    expect(calls).toHaveLength(1);
-  });
-
-  test('no-key mode has no honeypot and makes no request', async ({ page }) => {
-    const calls = await mockApi(page, json(200, { success: true }));
-    await open(page);
-    await expect(page.locator('input[name="botcheck"]')).toHaveCount(0);
-    expect(calls).toHaveLength(0);
+    let requests = 0;
+    await page.route(WEB3FORMS, (route) => {
+      requests++;
+      return route.fulfill({ json: { success: true } });
+    });
+    await open(page, KEY);
+    await answerAll(page);
+    const honeypot = form(page).locator('input[name="botcheck"]');
+    await expect(honeypot).toHaveAttribute('tabindex', '-1');
+    await expect(honeypot).not.toBeInViewport();
+    await honeypot.evaluate((box: HTMLInputElement) => (box.checked = true));
+    await form(page).getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('[data-enquiry="sent"]')).toBeVisible();
+    expect(requests).toBe(0);
   });
 });
 
-test.describe('accessibility and layout (E6, E9)', () => {
-  test('labels, autocomplete, field size, full-width buttons on phones, no overflow', async ({ page }) => {
-    await open(page);
-    const expected = { name: 'name', phone: 'tel', email: 'email', business: 'organization' } as const;
-    for (const [key, token] of Object.entries(expected)) {
-      await expect(field[key as keyof typeof expected](page)).toHaveAttribute('autocomplete', token);
-    }
-    await expect(field.phone(page)).toHaveAttribute('type', 'tel');
-    await expect(field.email(page)).toHaveAttribute('type', 'email');
-    for (const key of ['name', 'phone', 'email', 'business', 'service'] as const) {
-      const metrics = await field[key](page).evaluate((el) => [el.getBoundingClientRect().height, getComputedStyle(el).fontSize]);
-      expect(metrics).toEqual([52, '16px']);
-    }
-    expect(await page.locator('#contact form').getAttribute('novalidate')).not.toBeNull();
-
-    if ((page.viewportSize()?.width ?? 0) < 480) {
-      const form = (await page.locator('#contact form').boundingBox())!;
-      for (const name of ['Send on WhatsApp', 'Send by email']) {
-        expect((await page.getByRole('button', { name }).boundingBox())!.width).toBeCloseTo(form.width, 0);
-      }
-    }
-    await expectNoHorizontalOverflow(page);
+test('without a key: WhatsApp or email opens with the answers, and nothing is posted', async ({ page }) => {
+  let requests = 0;
+  await page.route(WEB3FORMS, (route) => {
+    requests++;
+    return route.abort();
   });
+  await open(page, NO_KEY);
+  await answerAll(page);
+  await expect(form(page).getByRole('button', { name: 'Send enquiry' })).toHaveCount(0);
 
-  test('keyboard alone: fill and send on WhatsApp', async ({ page }) => {
-    await recordOpens(page);
-    await open(page);
-    await field.name(page).focus();
-    await page.keyboard.type(VISITOR.name);
-    await page.keyboard.press('Tab');
-    await expect(field.phone(page)).toBeFocused();
-    await page.keyboard.type(VISITOR.phone);
-    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab'); // email, business, service, message
-    await expect(field.message(page)).toBeFocused();
-    await page.keyboard.type(VISITOR.message);
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Send on WhatsApp' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#contact').getByRole('status')).toContainText(MSG.openedWa);
-    expect(await opened(page)).toHaveLength(1);
-  });
+  await form(page).getByRole('button', { name: 'Send on WhatsApp' }).click();
+  await expect(page.locator('[data-enquiry="opened"]')).toContainText('WhatsApp opened with your answers');
+  await expect(page.locator('[data-enquiry="opened"]')).toContainText('reply within 24 hours');
+  await form(page).getByRole('button', { name: 'Send by email' }).click();
+  await expect(page.locator('[data-enquiry="opened"]')).toContainText('Your email app opened');
 
-  test('axe WCAG 2.1 AA: default, error, opened, success and failure', async ({ page }, testInfo) => {
-    const axe = async (state: string) => {
-      const { violations } = await new AxeBuilder({ page }).include('#contact').withTags(WCAG_AA).analyze();
-      expect(violations.map((v) => `${state}: ${v.id} ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
-      await page.locator('#contact').screenshot({ path: testInfo.snapshotPath(`${state}.png`), animations: 'disabled' });
-    };
-    await recordOpens(page);
-    await open(page);
-    await axe('default');
-    await page.getByRole('button', { name: 'Send on WhatsApp' }).click();
-    await expect(page.locator('#contact').getByRole('alert')).toContainText(MSG.summary);
-    await axe('error');
-    await fill(page);
-    await page.getByRole('button', { name: 'Send on WhatsApp' }).click();
-    await expect(page.locator('#contact').getByRole('status')).toContainText(MSG.openedWa);
-    await axe('opened');
+  const [whatsapp, email] = await opened(page);
+  expect(whatsapp).toMatch(/^https:\/\/wa\.me\/919284507574\?text=/);
+  expect(email).toMatch(/^mailto:elitedigitaldynamics\.26@gmail\.com\?subject=/);
+  for (const answer of ANSWERS) {
+    expect(decodeURIComponent(whatsapp)).toContain(answer);
+    expect(decodeURIComponent(email)).toContain(answer);
+  }
+  expect((await events(page)).map((e) => (e[1] as { data: { via: string } }).data.via)).toEqual(['whatsapp', 'email']);
+  expect(requests).toBe(0);
+});
 
-    let fail = true;
-    await mockApi(page, (route) => (fail ? json(429, {}) : json(200, { success: true }))(route));
-    await open(page, 'key=demo');
-    await fill(page);
-    await page.getByRole('button', { name: 'Send enquiry' }).click();
-    await expect(page.locator('#contact').getByRole('alert').filter({ hasText: MSG.failure })).toBeVisible();
-    await axe('failure');
-    fail = false;
-    await page.getByRole('button', { name: 'Send enquiry' }).click();
-    await expect(page.getByRole('heading', { name: /Thanks, Asha Patil/ })).toBeFocused();
-    await axe('success');
-  });
+test('one thumb: every control is at least 44px, the main button is in reach, and the keyboard alone finishes it', async ({ page }) => {
+  await open(page, NO_KEY);
+  const f = form(page);
+  const viewport = page.viewportSize()!;
+  const tall = async () => {
+    for (const control of await f.locator('.ui-choice, .ui-btn, input:not([type="radio"]):not([type="checkbox"])').all()) {
+      const box = (await control.boundingBox())!;
+      expect(box.height, await control.evaluate((el) => el.textContent || (el as HTMLInputElement).name)).toBeGreaterThanOrEqual(44);
+    }
+  };
+  await tall();
+  if (viewport.width < 480) {
+    const row = (await f.locator('.ui-choice').first().boundingBox())!;
+    expect(row.width, 'answers span the panel').toBeGreaterThan(viewport.width * 0.7);
+    expect((await next(page).boundingBox())!.width, 'Next spans the panel').toBeGreaterThan(viewport.width * 0.7);
+  }
+
+  // Keyboard only: arrow to an answer, Enter moves on.
+  await f.getByLabel('Website', { exact: true }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(f).toHaveAttribute('data-step', '2');
+  await f.getByLabel('Clinic').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await f.getByLabel('Not sure yet').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(f).toHaveAttribute('data-step', '4');
+  await tall();
+  await expect(f.getByLabel('Your name')).toHaveAttribute('autocomplete', 'name');
+  await expect(f.getByLabel('Phone number')).toHaveAttribute('autocomplete', 'tel');
+  await expect(f.getByLabel('Phone number')).toHaveAttribute('inputmode', 'tel');
+  await expect(f.getByLabel('Email')).toHaveAttribute('autocomplete', 'email');
+  await f.getByLabel('Your name').fill('Asha');
+  await f.getByLabel('Phone number').fill('9822012345');
+  await page.keyboard.press('Enter');
+  expect((await opened(page))[0]).toContain('wa.me/919284507574');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('axe WCAG 2.1 AA on every step', async ({ page }, testInfo) => {
+  await open(page, NO_KEY);
+  const scan = async (label: string) => {
+    const { violations } = await new AxeBuilder({ page }).include('#contact').withTags(WCAG_AA).analyze();
+    expect(violations.map((v) => `${label}: ${v.id} (${v.nodes.length})`)).toEqual([]);
+  };
+  await next(page).click(); // with the error showing
+  await scan('step 1 with error');
+  await page.screenshot({ path: testInfo.snapshotPath('step-1.png') });
+  await form(page).getByLabel('Website', { exact: true }).check();
+  await next(page).click();
+  await scan('step 2');
+  await form(page).getByLabel('Gym').check();
+  await next(page).click();
+  await scan('step 3');
+  await next(page).click();
+  await scan('step 4');
+  await form(page).getByRole('button', { name: 'Send on WhatsApp' }).click();
+  await scan('step 4 with errors');
 });

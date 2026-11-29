@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mailtoUrl, whatsappUrl } from './submit';
-import { ERRORS, normalisePhone, validateEnquiry, type Enquiry } from './validation';
+import { EMPTY_ENQUIRY, ERRORS, normalisePhone, validateEnquiry, type Enquiry } from './validation';
 
-const empty: Enquiry = { name: '', phone: '', email: '', business: '', service: '', message: '' };
+// The two choice steps answered, so the contact step can be tested on its own.
+const empty: Enquiry = { ...EMPTY_ENQUIRY, need: 'Website', business: 'Clinic' };
 
 describe('normalisePhone', () => {
   it.each([
@@ -31,7 +32,13 @@ describe('normalisePhone', () => {
 });
 
 describe('validateEnquiry', () => {
-  it('requires name and phone, and nothing else', () => {
+  it('requires what you need, the business type, name and phone; budget and email are optional', () => {
+    expect(validateEnquiry(EMPTY_ENQUIRY).errors).toEqual({
+      need: ERRORS.need,
+      business: ERRORS.business,
+      name: ERRORS.name,
+      phone: ERRORS.phone,
+    });
     expect(validateEnquiry(empty).errors).toEqual({ name: ERRORS.name, phone: ERRORS.phone });
   });
 
@@ -48,12 +55,6 @@ describe('validateEnquiry', () => {
     }
   });
 
-  it('allows a message up to 2000 characters', () => {
-    const base = { ...empty, name: 'Asha', phone: '9226046693' };
-    expect(validateEnquiry({ ...base, message: 'a'.repeat(2000) }).errors).toEqual({});
-    expect(validateEnquiry({ ...base, message: 'a'.repeat(2001) }).errors).toEqual({ message: ERRORS.message });
-  });
-
   it('returns trimmed data with the phone as +91XXXXXXXXXX', () => {
     const { data } = validateEnquiry({ ...empty, name: ' Asha ', phone: '092260 46693', email: ' a@b.in ' });
     expect(data).toEqual({ ...empty, name: 'Asha', phone: '+919226046693', email: 'a@b.in' });
@@ -65,14 +66,14 @@ describe('fallback links', () => {
     name: 'Asha Patil',
     phone: '+919226046693',
     email: 'asha@example.in',
-    business: 'Asha Salon & Spa',
-    service: 'WhatsApp Automation',
-    message: 'Two branches, need booking reminders.',
+    need: 'WhatsApp automation',
+    business: 'Salon',
+    budget: '₹15,000–30,000',
   };
 
   it('WhatsApp goes to the agency number with every filled field', () => {
     const url = new URL(whatsappUrl(filled));
-    expect(url.origin + url.pathname).toBe('https://wa.me/919226046693');
+    expect(url.origin + url.pathname).toBe('https://wa.me/919284507574');
     const text = url.searchParams.get('text') ?? '';
     for (const value of Object.values(filled)) expect(text).toContain(value);
   });
@@ -80,17 +81,14 @@ describe('fallback links', () => {
   it('leaves out empty fields', () => {
     const text = new URL(whatsappUrl({ ...empty, name: 'Asha', phone: '+919226046693' })).searchParams.get('text');
     expect(text).not.toContain('Email:');
-    expect(text).not.toContain('Business:');
+    expect(text).not.toContain('Budget:');
   });
 
-  it('email goes to the agency address with subject and every field, body at most 1800 characters', () => {
+  it('email goes to the agency address with subject and every field', () => {
     const url = mailtoUrl(filled);
     expect(url.startsWith('mailto:elitedigitaldynamics.26@gmail.com?')).toBe(true);
     const query = new URLSearchParams(url.split('?')[1]);
     expect(query.get('subject')).toBe('Project enquiry from Asha Patil');
     for (const value of Object.values(filled)) expect(query.get('body')).toContain(value);
-
-    const long = new URLSearchParams(mailtoUrl({ ...filled, message: 'x'.repeat(2000) }).split('?')[1]);
-    expect((long.get('body') ?? '').length).toBeLessThanOrEqual(1800 + 10); // + the CRLF line breaks
   });
 });

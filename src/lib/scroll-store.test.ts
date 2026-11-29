@@ -94,7 +94,7 @@ describe('toPoseOrderIndex', () => {
 
 describe('contract', () => {
   it('has the seven poses in page order', () => {
-    expect(POSE_ORDER).toEqual(['hero', 'services', 'work', 'demo', 'process', 'faq', 'contact']);
+    expect(POSE_ORDER).toEqual(['hero', 'work', 'services', 'process', 'founders', 'faq', 'contact']);
   });
 
   it('starts at rest', () => {

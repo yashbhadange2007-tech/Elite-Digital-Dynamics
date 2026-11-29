@@ -14,7 +14,7 @@ test.describe.configure({ retries: 1 }); // the dev server is shared: a hot relo
 const CLIENT = /^https:\/\/(www\.)?(hotelorientelite\.co\.in|goodlife-fitness-website\.vercel\.app|goodlife-fitness-club\.vercel\.app)\//;
 
 async function openWork(page: Page) {
-  await page.goto('/?scene=off');
+  await page.goto('/');
   await page.locator('#work').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
 }
 
@@ -51,22 +51,47 @@ test('clicking a client card opens the site in a new tab and keeps our page', as
   const [popup] = await Promise.all([context.waitForEvent('page'), card(page, site.slug).click()]);
   await popup.waitForLoadState();
   expect(popup.url()).toBe(`${site.url}/`);
-  expect(page.url()).toContain('/?scene=off');
+  expect(page.url()).toContain('/');
   await popup.close();
 });
 
-test('SocialSync card goes to the demo on this page', async ({ page }) => {
+test('SocialSync card names IPMH and opens the demo on its own page', async ({ page }) => {
   await openWork(page);
   const link = card(page, 'socialsync');
-  await expect(link).toHaveAttribute('href', '#demo');
+  await expect(link).toContainText('SocialSync for IPMH');
+  await expect(link).toHaveAttribute('href', '/work/socialsync');
   await expect(link).not.toHaveAttribute('target', /.+/);
   await link.click();
-  await expect(page).toHaveURL(/#demo$/);
-  await expect(page.locator('#demo h2')).toBeInViewport();
+  await expect(page).toHaveURL(/\/work\/socialsync$/);
+  await expect(page.locator('h1')).toHaveText('SocialSync: one post, three platforms.');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('main')).toContainText('IPMH');
+  await expect(page.getByRole('link', { name: 'Back to our work' })).toHaveAttribute('href', '/#work');
+  await expect(page.locator('main').getByRole('link', { name: 'Start a project' })).toHaveAttribute('href', '/#contact');
+  await expect(page).toHaveTitle('SocialSync demo | Elite Digital Dynamics');
+});
+
+test('proof comes straight after the hero, every card leads with a result, and testimonials stay hidden until real', async ({ page }) => {
+  await page.goto('/');
+  expect(await page.locator('main > section').evaluateAll((all) => all.map((s) => s.id))).toEqual([
+    'top',
+    'work',
+    'services',
+    'process',
+    'founders',
+    'faq',
+    'contact',
+  ]);
+  const results = page.locator('[data-work-card] [data-result]');
+  await expect(results).toHaveCount(sites.length + 1);
+  for (const site of sites) await expect(card(page, site.slug).locator('[data-result]')).toHaveText(site.result);
+  // No claimed numbers in the proof: no digits followed by % or x, no "increase".
+  expect((await page.locator('#work').innerText()).match(/\d+\s?(%|x\b)|increase|doubled|tripled/gi)).toBeNull();
+  await expect(page.locator('[data-testimonials]')).toHaveCount(0);
 });
 
 test('no iframe anywhere, previews are small and lazy', async ({ page }) => {
-  await page.goto('/?scene=off');
+  await page.goto('/');
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < height; y += 700) {
     await page.evaluate((top) => window.scrollTo(0, top), y);

@@ -13,15 +13,15 @@ const PRIVACY = [
   'Privacy',
   'This page says, in plain words, what this website does with your information.',
   'What the enquiry form collects.',
-  'Your name and phone number, and, if you choose to give them, your email, business name, the service you are interested in and your message.',
+  'What you need, your type of business, your name and phone number, and, if you choose to give them, a budget range and your email.',
   'How it reaches us.',
-  'In one of two ways. (1) The form opens WhatsApp or your own email app with your details filled in; nothing leaves your device until you press send there. (2) Where the form sends directly, it uses Web3Forms, a form delivery service, which forwards your message to our email inbox.',
+  'In one of two ways. (1) The form opens WhatsApp or your own email app with your answers filled in; nothing leaves your device until you press send there. (2) Where the form sends directly, it uses Web3Forms, a form delivery service, which forwards your answers to our email inbox.',
   'What we use it for.',
   'Only to reply to your enquiry and to talk about your project. We do not sell it or pass it to advertisers.',
   'Links to client websites.',
   'The "Our work" section shows still pictures of client websites. Nothing from those websites loads on this page. If you open one, it opens in a new tab under that website\'s own privacy terms.',
   'Cookies and tracking.',
-  'This website sets no cookies and runs no analytics or advertising trackers. It stores one setting in your browser, whether you paused the background motion, and that setting never leaves your device.',
+  'This website sets no cookies and runs no advertising trackers. It uses Vercel Web Analytics, which counts page views and two actions (sending the enquiry form and tapping a WhatsApp button) without cookies and without identifying you. It also stores two settings in your browser: whether you paused the background motion, and that the opening animation has already played in this visit. Neither leaves your device.',
   'Hosting.',
   'The site is hosted on Vercel. Like any web host, it processes technical data such as your IP address to deliver the pages.',
   'Your choices.',
@@ -31,7 +31,7 @@ const PRIVACY = [
   'Last updated: November 2026.',
 ];
 
-test('G1 /privacy: SPEC text, one h1, headings in order, nav and footer, no 3D', async ({ page }, testInfo) => {
+test('G1 /privacy: SPEC text, one h1, headings in order, nav and footer, no sculpture', async ({ page }, testInfo) => {
   const scripts: Response[] = [];
   page.on('response', (r) => {
     if (r.request().resourceType() === 'script') scripts.push(r);
@@ -47,15 +47,11 @@ test('G1 /privacy: SPEC text, one h1, headings in order, nav and footer, no 3D',
   ]);
   await expect(page.locator('body > header nav').first()).toBeAttached();
   await expect(page.locator('body > footer')).toBeVisible();
-  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.locator('canvas, video, [data-sculpture]')).toHaveCount(0);
   await expect(page).toHaveTitle('Privacy | Elite Digital Dynamics');
 
   await page.waitForLoadState('networkidle');
-  // Read bodies one at a time after load (reading them eagerly in the handler can come back empty).
-  const withThree: string[] = [];
-  for (const r of scripts) if ((await r.text()).includes('WebGLRenderer')) withThree.push(r.url());
   expect(scripts.length, 'scripts seen').toBeGreaterThan(0);
-  expect(withThree, 'three.js chunk requested').toEqual([]);
 
   await expectNoHorizontalOverflow(page);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
@@ -88,25 +84,25 @@ test('G3 head of / carries the SPEC metadata; /privacy uses the title template',
   await page.goto('/');
   const attr = (selector: string, name = 'content') => page.locator(`head ${selector}`).first().getAttribute(name);
 
-  await expect(page).toHaveTitle('Elite Digital Dynamics | Websites, Apps & Automation in Pune');
+  await expect(page).toHaveTitle('Elite Digital Dynamics | Websites and WhatsApp automation in Pune');
   expect(await attr('meta[name="description"]')).toBe(
-    'Pune digital agency building websites, custom apps, Google review collection, AI video and WhatsApp automation for local businesses.',
+    'Websites, custom apps, Google review systems and WhatsApp automation for clinics, gyms, salons and hotels in Pune. Websites from ₹19,999.',
   );
   expect(new URL((await attr('link[rel="canonical"]', 'href'))!).pathname).toBe('/');
   expect(await attr('meta[property="og:title"]')).toBe('Elite Digital Dynamics');
   expect(await attr('meta[property="og:description"]')).toBe(
-    'Websites, apps and automation for local businesses. Your Vision, Our Innovation.',
+    'Websites and WhatsApp systems built to bring you enquiries. For clinics, gyms, salons and hotels in Pune.',
   );
   const ogImage = new URL((await attr('meta[property="og:image"]'))!); // throws unless absolute
   expect(ogImage.protocol).toMatch(/^https?:$/);
   expect(ogImage.pathname).toBe('/opengraph-image.png');
   expect(await attr('meta[property="og:image:alt"]')).toBe(
-    'Elite Digital Dynamics: two red rings around a glowing core. Your Vision, Our Innovation.',
+    'Elite Digital Dynamics: two blue rings around a glowing pink core. Your Vision, Our Innovation.',
   );
   expect((await request.get(ogImage.pathname)).headers()['content-type']).toBe('image/png');
   expect(await attr('meta[name="twitter:card"]')).toBe('summary_large_image');
   expect(await attr('meta[name="twitter:image"]')).toBe(ogImage.href);
-  expect(await attr('meta[name="theme-color"]')).toBe('#080505');
+  expect(await attr('meta[name="theme-color"]')).toBe('#05070D');
   expect(await attr('link[rel="icon"][type="image/svg+xml"]', 'href')).toMatch(/^\/icon\.svg/);
   expect(await attr('link[rel="apple-touch-icon"]', 'sizes')).toBe('180x180');
   expect(await attr('link[rel="manifest"]', 'href')).toBe('/manifest.webmanifest');
@@ -118,7 +114,7 @@ test('G3 head of / carries the SPEC metadata; /privacy uses the title template',
 test('G6 sitemap, robots and manifest', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap.xml')).text();
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]));
-  expect(locs.map((u) => u.pathname)).toEqual(['/', '/privacy']);
+  expect(locs.map((u) => u.pathname)).toEqual(['/', '/work/socialsync', '/privacy']);
   expect(locs.every((u) => /^https?:$/.test(u.protocol))).toBe(true);
 
   const robots = await (await request.get('/robots.txt')).text();
@@ -133,8 +129,8 @@ test('G6 sitemap, robots and manifest', async ({ request }) => {
     short_name: expect.any(String),
     start_url: '/',
     display: 'standalone',
-    background_color: '#080505',
-    theme_color: '#080505',
+    background_color: '#05070D',
+    theme_color: '#05070D',
   });
   expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(['192x192', '512x512']);
   for (const icon of manifest.icons) expect((await request.get(icon.src)).status()).toBe(200);
@@ -159,6 +155,10 @@ test('G7 one ProfessionalService JSON-LD built from site.ts, nothing invented', 
     addressCountry: 'IN',
   });
   expect(data.areaServed.name).toBe('Pune');
+  expect(data.founder).toEqual([
+    { '@type': 'Person', name: 'Yash' },
+    { '@type': 'Person', name: 'Gururaj' },
+  ]);
   expect(data.makesOffer.map((o: { itemOffered: { name: string } }) => o.itemOffered.name)).toEqual(
     SERVICES.map((s) => s.name),
   );

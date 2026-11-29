@@ -1,17 +1,17 @@
 /**
- * The five services, in page order, with the exact names from the owner's brief.
- * Used by the services section, the enquiry form select and the structured data.
+ * The five services, in page order. Used by the services section, the first step of the enquiry
+ * form and the structured data.
  */
 export const SERVICES = [
-  { id: 'website', name: 'Website Development' },
-  { id: 'app', name: 'Custom App Development' },
-  { id: 'reviews', name: 'Automated Google Review Collection' },
-  { id: 'ai-video', name: 'AI Video & Personalised Content' },
-  { id: 'whatsapp', name: 'WhatsApp Automation' },
+  { id: 'website', name: 'Website' },
+  { id: 'app', name: 'Custom app' },
+  { id: 'reviews', name: 'Google review system' },
+  { id: 'ai-video', name: 'AI content and video' },
+  { id: 'whatsapp', name: 'WhatsApp automation' },
 ] as const;
 
 export type Service = (typeof SERVICES)[number];
 export type ServiceId = Service['id'];
 
-/** The extra option in the enquiry form's service select. */
+/** The extra option wherever the visitor picks from a list. */
 export const NOT_SURE = 'Not sure yet';

@@ -5,7 +5,12 @@
     "name": "Hotel Orient Elite",
     "line": "Hotel with rooms, a vegetarian restaurant, a rooftop cafe and an event hall.",
     "city": "Solapur",
-    "tags": ["Website", "WhatsApp booking form", "Rooms and dining"]
+    "tags": [
+      "Website",
+      "WhatsApp booking form",
+      "Rooms and dining"
+    ],
+    "result": "Guests send a room enquiry on WhatsApp straight from the booking form."
   },
   {
     "slug": "goodlife-fitness",
@@ -13,7 +18,12 @@
     "name": "Goodlife Fitness",
     "line": "Premium gym in Murarji Peth with boxing, yoga, steam and spa.",
     "city": "Solapur",
-    "tags": ["Website", "WhatsApp enquiry form", "Facilities showcase"]
+    "tags": [
+      "Website",
+      "WhatsApp enquiry form",
+      "Facilities showcase"
+    ],
+    "result": "Visitors see every facility, then send an enquiry on WhatsApp in a few taps."
   },
   {
     "slug": "goodlife-fitness-club",
@@ -21,6 +31,11 @@
     "name": "Goodlife Fitness Club",
     "line": "24-hour weights and cardio gym at Sai Trade Center.",
     "city": "Solapur",
-    "tags": ["Website", "Call and WhatsApp bar", "Trainer profiles"]
+    "tags": [
+      "Website",
+      "Call and WhatsApp bar",
+      "Trainer profiles"
+    ],
+    "result": "Call and WhatsApp stay one tap away on every screen of the phone site."
   }
 ]

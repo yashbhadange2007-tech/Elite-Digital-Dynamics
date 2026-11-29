@@ -1,40 +1,36 @@
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Heading } from '@/components/ui/Heading';
-import { NumberLabel } from '@/components/ui/NumberLabel';
 import { Reveal } from '@/components/ui/Reveal';
 import { Section } from '@/components/ui/Section';
 import { SERVICES } from '@/lib/services';
 import { SERVICE_DETAILS, SERVICES_HEAD } from './content';
 
 /**
- * Services (DESIGN.md 8, SPEC.md): ONE primary glass panel holding a numbered index of the five
- * services. Every row is open: number, name and promise, then the three deliverables as a list.
+ * Services (DESIGN.md 8): one glass panel, five rows. Each row is the name and its price on the
+ * left and, larger, what the owner gets on the right. No numbers: this is a menu, not a sequence.
  * The rows are revealed, never the panel (a blurred element must not animate).
  */
 export default function Services() {
   return (
     <Section id="services" pose="services" title={SERVICES_HEAD.title} lead={SERVICES_HEAD.lead}>
       <GlassPanel primary>
-        <Reveal as="ol" stagger>
-          {SERVICES.map((service, index) => {
-            const { promise, deliverables, note } = SERVICE_DETAILS[service.id];
+        <Reveal as="ul" stagger>
+          {SERVICES.map((service) => {
+            const { result, price, note } = SERVICE_DETAILS[service.id];
             return (
               <li
                 key={service.id}
-                className="grid gap-x-8 gap-y-4 border-b border-hairline py-8 first:pt-0 last:border-b-0 last:pb-0 md:grid-cols-12 md:gap-y-6 lg:py-10"
+                className="grid gap-x-8 gap-y-3 border-b border-hairline py-6 first:pt-0 last:border-b-0 last:pb-0 md:grid-cols-12 lg:py-8"
               >
-                <NumberLabel n={index + 1} aria-hidden className="md:col-span-12 lg:col-span-1 lg:pt-2" />
-                <div className="grid content-start gap-2 md:col-span-6 lg:col-span-5">
+                <div className="grid content-start gap-1 md:col-span-4">
                   <Heading level={3}>{service.name}</Heading>
-                  <p className="max-w-[40ch] text-text-muted">{promise}</p>
+                  <p data-price className="text-small font-medium text-blue-300">
+                    {price}
+                  </p>
                 </div>
-                <div className="grid content-start gap-4 md:col-span-6 lg:pt-1">
-                  <ul className="grid list-disc gap-2 pl-5 marker:text-salmon">
-                    {deliverables.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                  {note ? <p className="text-small font-medium text-salmon">{note}</p> : null}
+                <div className="grid content-start gap-2 md:col-span-8">
+                  <p className="max-w-[46ch] text-lead text-text">{result}</p>
+                  {note ? <p className="text-small text-text-muted">{note}</p> : null}
                 </div>
               </li>
             );

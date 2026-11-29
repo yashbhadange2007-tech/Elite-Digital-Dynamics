@@ -3,8 +3,9 @@ import type { Enquiry } from './validation';
 
 /**
  * The two ways an enquiry leaves the page.
- * - No key (ships now): a pre-filled WhatsApp message or email, opened by the visitor's own app.
- * - Key (later): Web3Forms, ARCHITECTURE.md section 6.
+ * - No key (until the owner adds one): a pre-filled WhatsApp message or email, opened by the
+ *   visitor's own app.
+ * - Key: Web3Forms emails the answers to the agency.
  */
 
 export const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
@@ -12,12 +13,12 @@ export const SUBMIT_TIMEOUT_MS = 12_000;
 const MAILTO_BODY_MAX = 1800;
 
 const LABELS: [keyof Enquiry, string][] = [
+  ['need', 'I need'],
+  ['business', 'Business type'],
+  ['budget', 'Budget'],
   ['name', 'Name'],
   ['phone', 'Phone'],
   ['email', 'Email'],
-  ['business', 'Business'],
-  ['service', 'Service'],
-  ['message', 'Message'],
 ];
 
 /** Every filled field, one per line, under a greeting. */

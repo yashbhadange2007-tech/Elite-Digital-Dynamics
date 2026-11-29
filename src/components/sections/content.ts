@@ -1,14 +1,14 @@
 import type { ServiceId } from '@/lib/services';
 
 /**
- * Every string of the static sections, copied character for character from SPEC.md section 3.
+ * Every string of the static sections. Prices, timelines and FAQ facts are the owner's own.
  * Service names come from src/lib/services.ts and contact details from src/lib/site.ts.
  */
 
 /** Rendered by the root layout on every page, so the targets are `/#id`. */
 export const NAV_LINKS = [
-  { href: '/#services', label: 'Services' },
   { href: '/#work', label: 'Work' },
+  { href: '/#services', label: 'Services' },
   { href: '/#process', label: 'Process' },
   { href: '/#faq', label: 'FAQ' },
 ] as const;
@@ -18,108 +18,89 @@ export const CTA = { href: '/#contact', label: 'Start a project' } as const;
 
 export const HERO = {
   eyebrow: 'Digital agency in Pune',
-  title: 'Make your business the easy choice online.',
-  line: 'Websites, apps and automation for local businesses: gyms, salons, hotels and clinics.',
-  secondary: { href: '#work', label: 'See our work' },
+  title: 'Websites and WhatsApp systems built to bring you enquiries.',
+  line: 'For clinics, gyms, salons and hotels in Pune. Tell us what you need and we reply within 24 hours.',
+  whatsapp: 'WhatsApp us',
+} as const;
+
+export const WORK_HEAD = {
+  title: 'Work you can open right now.',
+  lead: 'Three client websites and one custom app. Open any of them and try it yourself.',
 } as const;
 
 export const SERVICES_HEAD = {
-  title: 'Five things we do well.',
-  lead: 'Pick one, or let us put the right mix together for your business.',
+  title: 'What we set up for you.',
+  lead: 'Pick one, or tell us the problem and we will suggest the right mix.',
 } as const;
 
-export const SERVICE_DETAILS: Record<ServiceId, { promise: string; deliverables: readonly string[]; note?: string }> = {
+const QUOTED = 'Quoted after a 15-minute call';
+
+/** `result` is what the owner gets, in the owner's words. `price` is the owner's own figure or wording. */
+export const SERVICE_DETAILS: Record<ServiceId, { result: string; price: string; note?: string }> = {
   website: {
-    promise: 'A phone-first website that makes people call, book or visit.',
-    deliverables: [
-      'Designed around your business, not a template',
-      'Built for phones first and quick to load',
-      'Set up so Google and Maps show the right details',
-    ],
+    result: 'Customers find you on Google and can call, book or message you in one tap.',
+    price: 'From ₹19,999',
   },
   app: {
-    promise: 'When ready-made software does not fit how you work, we build what does.',
-    deliverables: [
-      'Web and mobile apps for your team or your customers',
-      'Booking, scheduling, dashboards and internal tools',
-      'See SocialSync below, built for a Pune clinic',
-    ],
+    result: 'The work your team repeats by hand is done by software built around how you run things.',
+    price: QUOTED,
   },
   reviews: {
-    promise: 'Make it easy for your real customers to leave a real Google review.',
-    deliverables: [
-      'A review link or QR code customers get after a visit',
-      'Polite reminders so the request is not forgotten',
-      "Help turning the customer's own words into a draft they can post",
-    ],
-    note: 'Real customers, their own words. We never write, buy or filter reviews.',
+    result: 'Every happy customer gets an easy way to leave you a Google review, in their own words.',
+    price: QUOTED,
+    note: 'Real customers only. We never write, buy or filter reviews.',
   },
   'ai-video': {
-    promise: 'Short videos and content made for your business and your customers.',
-    deliverables: [
-      'Promo and explainer videos made with AI tools',
-      'Content tailored to a customer, an offer or an occasion',
-      'Sized for Instagram, WhatsApp and YouTube',
-    ],
+    result: 'Fresh posts and short videos for your offers, ready for Instagram, WhatsApp and YouTube.',
+    price: QUOTED,
   },
   whatsapp: {
-    promise: 'Reply, confirm and follow up on WhatsApp without typing the same message twice.',
-    deliverables: [
-      'Instant replies to common questions',
-      'Booking confirmations and reminders',
-      'Follow-ups after a visit or an enquiry',
-    ],
+    result: 'Every enquiry gets an instant reply, a confirmation and a follow-up, even while you are busy.',
+    price: QUOTED,
   },
 };
 
+/** Timelines are the owner's own (November 2026). */
 export const PROCESS = {
-  title: 'Five steps, no surprises.',
+  title: 'Three steps from first call to launch.',
   steps: [
-    {
-      name: 'Understand',
-      text: 'We start with a call or a visit: what you sell, who buys it, and what is not working today.',
-    },
-    { name: 'Design', text: 'You see the look and the words before we build. Change what you do not like.' },
-    { name: 'Build', text: 'We build for phones first and show you progress as it takes shape.' },
-    {
-      name: 'Launch',
-      text: 'We put it live, check it on real devices, and hand over what you need to run it.',
-    },
-    {
-      name: 'Support',
-      text: 'After launch we stay reachable for fixes, updates and the next thing you need.',
-    },
+    { when: 'Day 1', name: 'Tell us', text: 'A call to understand your business and what you need.' },
+    { when: 'Week 1 to 2', name: 'We build', text: 'We design and build it, and you see progress on WhatsApp.' },
+    { when: 'Launch', name: 'You launch', text: 'It goes live, and you get 30 days of free fixes.' },
   ],
 } as const;
 
+export const FOUNDERS_HEAD = {
+  title: 'The two people you will deal with.',
+  lead: 'You talk to the people who build and run your project, from the first call to the last fix.',
+} as const;
+
+/** Every fact below is the owner's own (November 2026). */
 export const FAQ = {
   title: 'What owners ask us first.',
   items: [
     {
-      q: 'How much will it cost?',
-      a: 'It depends on what you need. A small website and a custom app are very different jobs. Tell us what you have in mind and we will give you a clear quote before any work starts.',
+      q: 'How much does it cost?',
+      a: 'Websites start from ₹19,999. Custom apps and automation depend on what you need, so we quote after a 15-minute call. You pay 50% to start and 50% before launch.',
     },
     {
-      q: 'How long will it take?',
-      a: 'A simple website is quicker than a custom app. Once we know the scope, the timeline comes with the quote, and we tell you early if anything changes it.',
+      q: 'How long does it take?',
+      a: 'It starts with a call on day 1. We design and build in week 1 to 2, and you see progress on WhatsApp as it takes shape. Then it goes live.',
     },
     {
-      q: 'Will it work well on phones?',
-      a: 'Yes. Most of your customers will open it on a phone, so we design and test for phones first, then for bigger screens.',
+      q: 'Who owns the website?',
+      a: 'You do. After full payment you own the website, its content and the domain.',
     },
     {
-      q: 'I already have a website. Can you improve it?',
-      a: 'Yes. We can redesign it, rebuild it, or add what is missing, such as WhatsApp automation or Google review collection.',
-    },
-    {
-      q: 'Are the Google reviews real?',
-      a: 'Yes. We only make it easier for your real customers to leave a review in their own words: a link or QR code after their visit, and a reminder. We never write, buy or filter reviews. Google bans that, and so do we.',
-    },
-    {
-      q: 'What do you need from me to start?',
-      a: 'A short conversation about your business, your logo and photos if you have them, and the details customers ask for most: services, timings, location and contact numbers. If your content is not ready, tell us and we will work out what is needed together.',
+      q: 'What support do I get after launch?',
+      a: 'Fixes are free for 30 days after launch. After that there is an optional monthly maintenance plan, if you want us to keep looking after it.',
     },
   ],
+} as const;
+
+export const ENQUIRY_HEAD = {
+  title: 'Tell us what you need.',
+  lead: 'Four quick questions. We reply within 24 hours.',
 } as const;
 
 export const FOOTER = {

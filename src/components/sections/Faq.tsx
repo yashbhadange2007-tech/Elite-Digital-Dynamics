@@ -5,7 +5,7 @@ import { Section } from '@/components/ui/Section';
 import { FAQ } from './content';
 
 /**
- * FAQ (DESIGN.md 7 and 8, SPEC.md): six native <details> sharing one name, so the browser keeps
+ * FAQ (DESIGN.md 7 and 8): four native <details> sharing one name, so the browser keeps
  * one open at a time and handles Enter and Space. One lite glass panel; from 1024px the h2 stays
  * sticky in a left column. The question is plain text in the summary, not a heading: screen
  * readers expose a summary as a button and drop a heading inside it.
@@ -32,7 +32,7 @@ export default function Faq() {
               <summary className="flex min-h-14 cursor-pointer list-none items-center gap-4 rounded-card py-3 text-h3 [&::-webkit-details-marker]:hidden">
                 <Plus
                   aria-hidden="true"
-                  className="size-5 flex-none text-salmon duration-2 ease-out group-open:rotate-45 motion-full:transition-transform"
+                  className="size-5 flex-none text-blue duration-2 ease-out group-open:rotate-45 motion-full:transition-transform"
                 />
                 {item.q}
               </summary>

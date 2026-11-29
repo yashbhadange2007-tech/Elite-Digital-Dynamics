@@ -1,20 +1,22 @@
 /**
- * Enquiry form rules (ARCHITECTURE.md section 6, messages from SPEC.md "Enquiry and contact").
+ * Enquiry form rules.
  * Pure: no DOM, no React, unit-tested in contact.test.ts.
  */
 
-export const MESSAGE_MAX = 2000;
-
 export const ERRORS = {
+  need: 'Choose one. If you are not sure, pick "Not sure yet".',
+  business: 'Choose the closest one.',
   name: 'Enter your name.',
   phone: 'Enter a 10-digit Indian mobile number, for example 98765 43210.',
   email: 'That email address does not look right.',
-  message: `Keep the message under ${MESSAGE_MAX} characters.`,
 } as const;
 
-export type FieldName = 'name' | 'phone' | 'email' | 'business' | 'service' | 'message';
+/** The four steps, in order: what you need, business type, budget (optional), contact details. */
+export type FieldName = 'need' | 'business' | 'budget' | 'name' | 'phone' | 'email';
 export type Enquiry = Record<FieldName, string>;
 export type Errors = Partial<Record<keyof typeof ERRORS, string>>;
+
+export const EMPTY_ENQUIRY: Enquiry = { need: '', business: '', budget: '', name: '', phone: '', email: '' };
 
 /**
  * Indian phone number to `+91XXXXXXXXXX`, or null when it is not one.
@@ -38,13 +40,18 @@ export function normalisePhone(raw: string): string | null {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Checks every field. `data` holds the trimmed values with the phone in `+91` form. */
+/**
+ * Checks every field. `data` holds the trimmed values with the phone in `+91` form.
+ * Budget is optional and the email is checked only when one is given.
+ */
 export function validateEnquiry(raw: Enquiry): { errors: Errors; data: Enquiry } {
   const data = Object.fromEntries(
     Object.entries(raw).map(([key, value]) => [key, value.trim()]),
   ) as Enquiry;
   const errors: Errors = {};
 
+  if (!data.need) errors.need = ERRORS.need;
+  if (!data.business) errors.business = ERRORS.business;
   if (!data.name) errors.name = ERRORS.name;
 
   const phone = normalisePhone(data.phone);
@@ -52,7 +59,6 @@ export function validateEnquiry(raw: Enquiry): { errors: Errors; data: Enquiry }
   else errors.phone = ERRORS.phone;
 
   if (data.email && !EMAIL.test(data.email)) errors.email = ERRORS.email;
-  if (data.message.length > MESSAGE_MAX) errors.message = ERRORS.message;
 
   return { errors, data };
 }

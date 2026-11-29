@@ -1,17 +1,21 @@
-import { ArrowDown } from '@phosphor-icons/react/dist/ssr/ArrowDown';
+import { ArrowRight } from '@phosphor-icons/react/dist/ssr/ArrowRight';
 import { ArrowUpRight } from '@phosphor-icons/react/dist/ssr/ArrowUpRight';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { Heading } from '@/components/ui/Heading';
 import { Section } from '@/components/ui/Section';
 import { VisuallyHidden } from '@/components/ui/VisuallyHidden';
+import { WORK_HEAD } from '@/components/sections/content';
 import sites from './sites.data.json';
+import { Testimonials } from './Testimonials';
 
 type Card = {
   slug: string;
   href: string;
   external: boolean;
   name: string;
+  /** What the client's customers can now do. A capability we built, never a claimed number. */
+  result: string;
   line: string;
   city: string;
   tags: string[];
@@ -26,6 +30,7 @@ const CARDS: Card[] = [
     href: `/visit/${s.slug}`,
     external: true,
     name: s.name,
+    result: s.result,
     line: s.line,
     city: s.city,
     tags: s.tags,
@@ -33,27 +38,31 @@ const CARDS: Card[] = [
     icon: <ArrowUpRight aria-hidden />,
   })),
   {
-    // No public site (the real app needs a login): the card goes to the demo just below.
+    // No public site (the real app needs a login): the card opens a working demo on its own page.
     slug: 'socialsync',
-    href: '#demo',
+    href: '/work/socialsync',
     external: false,
-    name: 'SocialSync',
+    name: 'SocialSync for IPMH',
+    result: 'The clinic writes one post and publishes it to Instagram, Facebook and YouTube together.',
     line: 'Scheduling app for IPMH, a physiotherapy and osteopathy clinic.',
     city: 'Pune',
-    tags: ['Custom web app', 'Instagram, Facebook and YouTube', 'Scheduled posts'],
-    action: 'See the demo',
-    icon: <ArrowDown aria-hidden />,
+    tags: ['Custom web app', 'Scheduled posts', 'Post analytics'],
+    action: 'Try the demo',
+    icon: <ArrowRight aria-hidden />,
   },
 ];
 
-/** "Our work": one link card per project. The whole card is the link. */
+/**
+ * Proof, straight after the hero: one link card per project (the whole card is the link), each
+ * leading with what the client's customers can now do. Real testimonials follow once they exist.
+ */
 export default function Work() {
   return (
     <Section
       id="work"
       pose="work"
-      title="Work you can open right now."
-      lead="Three live client websites and an app we built. Each site opens in a new tab."
+      title={WORK_HEAD.title}
+      lead={WORK_HEAD.lead}
     >
       <ul className="grid gap-6 md:grid-cols-2 lg:gap-8">
         {CARDS.map((card) => (
@@ -74,6 +83,9 @@ export default function Work() {
               />
               <div className="flex flex-1 flex-col gap-2 px-1">
                 <Heading level={3}>{card.name}</Heading>
+                <p data-result className="text-lead text-text">
+                  {card.result}
+                </p>
                 <p className="text-text-muted">
                   {card.line} <span className="text-text">{card.city}.</span>
                 </p>
@@ -84,7 +96,7 @@ export default function Work() {
                     </li>
                   ))}
                 </ul>
-                <span className="mt-auto inline-flex min-h-11 self-start pt-2 items-center gap-2 font-medium text-salmon">
+                <span className="mt-auto inline-flex min-h-11 self-start pt-2 items-center gap-2 font-medium text-pink">
                   {card.action}
                   <span className="transition-transform duration-2 group-hover:translate-x-0.5 [&_svg]:size-5">{card.icon}</span>
                   {card.external ? <VisuallyHidden> (opens in new tab)</VisuallyHidden> : null}
@@ -94,6 +106,7 @@ export default function Work() {
           </li>
         ))}
       </ul>
+      <Testimonials />
     </Section>
   );
 }
